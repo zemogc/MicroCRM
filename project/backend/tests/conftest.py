@@ -7,7 +7,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{os.path.join(_db_dir, 'test.db')}"
 os.environ["ENABLE_SCHEDULER"] = "false"
 os.environ["RATE_LIMIT_AUTH_PER_MIN"] = "1000"
 os.environ["RATE_LIMIT_API_PER_MIN"] = "1000"
-os.environ["SECRET_KEY"] = "test-secret"
+os.environ["SECRET_KEY"] = "test-secret-de-al-menos-32-bytes-ok"
 
 import pytest
 from fastapi.testclient import TestClient

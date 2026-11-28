@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Any
-from jose import jwt, JWTError
+import jwt
 from passlib.context import CryptContext
 from .settings import get_settings
 
@@ -24,5 +24,5 @@ def decode_token(token: str) -> Optional[dict[str, Any]]:
     try:
         payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGO])
         return payload
-    except JWTError:
+    except jwt.PyJWTError:
         return None

@@ -78,3 +78,43 @@ def test_change_password(client, owner):
 
     assert client.post("/api/auth/login", json={"email": owner.email, "password": PASSWORD}).status_code == 401
     assert client.post("/api/auth/login", json={"email": owner.email, "password": "Nueva12345"}).status_code == 200
+
+
+# --- Tokens JWT (PyJWT): mismos claims y mismo comportamiento ante tokens inválidos ---
+
+def _firmar(claims, key="test-secret-de-al-menos-32-bytes-ok", algorithm="HS256"):
+    import jwt
+    return jwt.encode(claims, key, algorithm=algorithm)
+
+
+def test_token_conserva_los_claims_y_expira():
+    from datetime import datetime, timezone
+    from app.core.security import create_access_token, decode_token
+
+    token = create_access_token({"sub": "7", "email": "ana@example.com"}, expires_minutes=5)
+    payload = decode_token(token)
+    assert payload["sub"] == "7"
+    assert payload["email"] == "ana@example.com"
+    assert payload["exp"] > datetime.now(tz=timezone.utc).timestamp()
+
+
+def test_token_vencido_firmado_mal_o_sin_algoritmo_se_rechaza():
+    from datetime import datetime, timedelta, timezone
+    from app.core.security import decode_token
+
+    ahora = datetime.now(tz=timezone.utc)
+    assert decode_token(_firmar({"sub": "1", "exp": ahora - timedelta(minutes=1)})) is None
+    assert decode_token(_firmar({"sub": "1", "exp": ahora + timedelta(minutes=5)}, key="otra-clave-distinta-de-32-bytes-o-mas!!")) is None
+    # Ataque clásico: token sin firma (alg=none) no debe aceptarse.
+    import jwt
+    sin_firma = jwt.encode({"sub": "1", "exp": ahora + timedelta(minutes=5)}, key=None, algorithm="none")
+    assert decode_token(sin_firma) is None
+    assert decode_token("esto-no-es-un-jwt") is None
+
+
+def test_me_rechaza_un_token_vencido(client, owner):
+    from datetime import datetime, timedelta, timezone
+
+    vencido = _firmar({"sub": str(owner.id), "exp": datetime.now(tz=timezone.utc) - timedelta(minutes=1)})
+    response = client.get("/api/auth/me", headers={"Authorization": f"Bearer {vencido}"})
+    assert response.status_code == 401
