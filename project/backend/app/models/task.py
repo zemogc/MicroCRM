@@ -1,3 +1,4 @@
+from sqlalchemy import DateTime
 from sqlmodel import SQLModel, Field
 from pydantic import field_validator
 from typing import Optional
@@ -39,7 +40,7 @@ class TaskBase(SQLModel):
     description: Optional[str] = Field(default=None, max_length=150)
     status: str = Field(default="pending", max_length=50)
     assigned_to: Optional[int] = Field(default=None, foreign_key="users.id", ondelete="SET NULL")
-    due_date: Optional[datetime] = None
+    due_date: Optional[datetime] = Field(default=None, sa_type=DateTime)
 
     @field_validator("title")
     @classmethod
@@ -60,7 +61,7 @@ class Task(TaskBase, table=True):
     __tablename__ = "tasks"
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    created_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime)
 
 
 class TaskCreate(TaskBase):

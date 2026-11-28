@@ -1,3 +1,4 @@
+from sqlalchemy import DateTime
 from sqlmodel import SQLModel, Field, Relationship
 from pydantic import field_validator
 from typing import Optional, TYPE_CHECKING
@@ -32,8 +33,8 @@ class Project(ProjectBase, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     id_user: int = Field(foreign_key="users.id", ondelete="CASCADE")
-    created_at: datetime = Field(default_factory=utcnow)
-    updated_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime)
+    updated_at: datetime = Field(default_factory=utcnow, sa_type=DateTime)
 
     # Relationships
     creator: Optional["User"] = Relationship(back_populates="created_projects")

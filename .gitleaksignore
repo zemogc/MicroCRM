@@ -4,3 +4,5 @@
 7d915173ea32f1483865a55fe8e68ceb3916efb4:project/backend/README_MYSQL_BACKEND_INTEGRATION.md:generic-api-key:143
 # Falso positivo revisado a mano el 2026-11-28: valor por defecto del helper _firmar() de las pruebas de JWT (clave de prueba, no es un secreto real).
 d68e44119b443e5524b9f9e05e369cf2654c05df:project/backend/tests/test_auth.py:generic-api-key:85
+# Falso positivo revisado a mano el 2026-11-28 (mismo hallazgo, commit de squash de #42 en main): valor por defecto del helper _firmar() de las pruebas de JWT (clave de prueba, no es un secreto real).
+bec0e798c617d2d9993a6056151f7cdbf63d7553:project/backend/tests/test_auth.py:generic-api-key:85
