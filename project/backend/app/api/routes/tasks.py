@@ -19,6 +19,10 @@ from ...core.task_automation import update_overdue_tasks, get_overdue_tasks_coun
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
+# The assignee moves their task through the flow; completing (approving), cancelling and
+# marking it overdue are left to the owner and the scheduler (see the README lifecycle)
+COLLABORATOR_STATUSES = {"pending", "in_progress", "in_review"}
+
 def enrich_task_response(task: Task, session: Session) -> TaskResponse:
     """Helper function to enrich task with related information"""
     project = session.get(Project, task.project_id)
@@ -36,8 +40,11 @@ def validate_assignee(session: Session, project: Project, user_id: Optional[int]
     """Tasks can only be assigned to the owner or collaborators of the project"""
     if user_id is None:
         return
-    if not session.get(User, user_id):
+    user = session.get(User, user_id)
+    if not user:
         raise HTTPException(status_code=400, detail="assigned_to user does not exist")
+    if not user.active:
+        raise HTTPException(status_code=400, detail="assigned_to user is inactive")
     if not is_project_member(session, project, user_id):
         raise HTTPException(status_code=400, detail="assigned_to user is not a member of the project")
 
@@ -175,6 +182,8 @@ def update_task(task_id: int, payload: TaskUpdate, session: SessionDep, current_
             raise HTTPException(status_code=403, detail="Only the owner or the assigned user can update this task")
         if set(update_data) - {"status"}:
             raise HTTPException(status_code=403, detail="Collaborators can only change the task status")
+        if update_data.get("status") not in COLLABORATOR_STATUSES | {None, task.status}:
+            raise HTTPException(status_code=403, detail="Only the project owner can complete or cancel a task")
 
     if "assigned_to" in update_data:
         validate_assignee(session, project, update_data["assigned_to"])

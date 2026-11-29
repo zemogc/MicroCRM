@@ -104,8 +104,11 @@ def create_project_member(
     """Add a user as a member to a project (owner only)"""
     project = get_owned_project(session, payload.project_id, current_user)
 
-    if not session.get(User, payload.user_id):
+    user = session.get(User, payload.user_id)
+    if not user:
         raise HTTPException(status_code=400, detail="user_id does not exist")
+    if not user.active:
+        raise HTTPException(status_code=400, detail="user_id is inactive")
 
     if payload.user_id == project.id_user:
         raise HTTPException(status_code=400, detail="The project owner is already part of the project")

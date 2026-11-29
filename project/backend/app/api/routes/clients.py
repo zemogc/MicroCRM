@@ -82,8 +82,9 @@ def update_client(client_id: int, payload: ClientUpdate, session: SessionDep, cu
     client = get_own_client(session, client_id, current_user)
 
     update_data = payload.model_dump(exclude_unset=True)
-    if update_data.get("name") is None:
-        update_data.pop("name", None)  # name is required, null means "unchanged"
+    for required in ("name", "status"):
+        if update_data.get(required) is None:
+            update_data.pop(required, None)  # required column, null means "unchanged"
     for key, value in update_data.items():
         setattr(client, key, value)
     client.updated_at = utcnow()
