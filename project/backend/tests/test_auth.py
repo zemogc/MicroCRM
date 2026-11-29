@@ -74,7 +74,8 @@ def test_change_password(client, owner):
     assert weak.status_code == 422
 
     ok = owner.post("/api/auth/change-password", json={"current_password": PASSWORD, "new_password": "Nueva12345"})
-    assert ok.status_code == 204
+    assert ok.status_code == 200
+    assert ok.json()["access_token"]
 
     assert client.post("/api/auth/login", json={"email": owner.email, "password": PASSWORD}).status_code == 401
     assert client.post("/api/auth/login", json={"email": owner.email, "password": "Nueva12345"}).status_code == 200
