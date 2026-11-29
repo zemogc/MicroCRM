@@ -39,7 +39,9 @@ def get_summary(session: SessionDep, current_user: CurrentUser) -> dict:
 
     tasks_by_status = count_by(
         session, Task.status,
-        select(Task.status, func.count()).where(Task.assigned_to == current_user.id),
+        select(Task.status, func.count()).where(
+            Task.assigned_to == current_user.id, Task.project_id.in_(accessible_project_ids(current_user.id))
+        ),
         TASK_STATUSES,
     )
     assigned_total = sum(tasks_by_status.values())
@@ -56,6 +58,7 @@ def get_summary(session: SessionDep, current_user: CurrentUser) -> dict:
         select(Task)
         .where(
             Task.assigned_to == current_user.id,
+            Task.project_id.in_(accessible_project_ids(current_user.id)),
             Task.status.in_(OPEN_STATUSES),
             Task.due_date.is_not(None),
             Task.due_date <= utcnow() + timedelta(days=DUE_SOON_DAYS),

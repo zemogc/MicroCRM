@@ -134,7 +134,12 @@ def list_tasks_by_user(user_id: int, session: SessionDep, current_user: CurrentU
     # Auto-update overdue tasks before returning
     update_overdue_tasks(session)
 
-    statement = select(Task).where(Task.assigned_to == user_id).order_by(Task.created_at.desc())
+    # Solo de proyectos a los que todavía tiene acceso (un colaborador retirado ya no los ve)
+    statement = (
+        select(Task)
+        .where(Task.assigned_to == user_id, Task.project_id.in_(accessible_project_ids(user_id)))
+        .order_by(Task.created_at.desc())
+    )
     tasks = session.exec(statement).all()
     return [enrich_task_response(task, session) for task in tasks]
 
@@ -164,6 +169,9 @@ def update_task(task_id: int, payload: TaskUpdate, session: SessionDep, current_
     """
     task, project = get_task_or_404(session, task_id, current_user)
     update_data = payload.model_dump(exclude_unset=True)
+    for required in ("title", "status"):
+        if update_data.get(required) is None:
+            update_data.pop(required, None)  # required column, null means "unchanged"
 
     if project.id_user != current_user.id:
         if task.assigned_to != current_user.id:

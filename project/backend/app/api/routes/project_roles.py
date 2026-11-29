@@ -64,6 +64,9 @@ def update_project_role(role_id: int, payload: ProjectRoleUpdate, session: Sessi
     role, project = get_role_as_owner(session, role_id, current_user)
 
     update_data = payload.model_dump(exclude_unset=True)
+    for required in ("name",):
+        if update_data.get(required) is None:
+            update_data.pop(required, None)  # required column, null means "unchanged"
     if update_data.get("name"):
         ensure_unique_name(session, project.id, update_data["name"], exclude_id=role.id)
 

@@ -85,6 +85,9 @@ def update_user(user_id: int, payload: UserUpdate, session: SessionDep, current_
             raise HTTPException(status_code=400, detail="Email already exists")
 
     update_data = payload.model_dump(exclude_unset=True)
+    for required in ("name", "email", "active"):
+        if update_data.get(required) is None:
+            update_data.pop(required, None)  # required column, null means "unchanged"
     for key, value in update_data.items():
         setattr(user, key, value)
     user.updated_at = utcnow()
