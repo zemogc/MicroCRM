@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
 import { fetchAllClients } from "../../services/clientsService";
+import { fetchAllPages } from "../../services/fetchAllPages";
+import { apiErrorMessage, formatDate } from "../../utils/format";
 import { 
   Plus, 
   FolderKanban, 
@@ -41,16 +43,13 @@ function Proyectos() {
       // El spinner de pantalla completa solo se muestra en la carga inicial
       setError("");
       
-      // Obtener proyectos del usuario (simplified - no more project_members)
-      const projectsRes = await api.get("/api/projects/", {
-        params: {
-          limit: 100,
-          order_by: "updated_at",
-          order_dir: "desc"
-        }
+      // Proyectos creados por mí, todas las páginas: con una sola petición de 100, los proyectos
+      // propios que no cabían (la API también lista aquellos en los que colaboro) desaparecían
+      const allProjects = await fetchAllPages("/api/projects/", {
+        order_by: "updated_at",
+        order_dir: "desc",
+        creator_id: user.id
       });
-      
-      const allProjects = projectsRes.data.items || [];
       
       // FILTRAR: Solo mostrar proyectos donde soy el creador (id_user === user.id)
       const myProjects = allProjects.filter(p => p.id_user === user.id);
@@ -146,7 +145,8 @@ function Proyectos() {
       
     } catch (err) {
       console.error("Error al crear proyecto:", err);
-      setError(err.response?.data?.detail || "Error al crear el proyecto");
+      // detail es una lista en un 422: renderizarla tal cual rompía la página
+      setError(apiErrorMessage(err, "Error al crear el proyecto"));
     } finally {
       setSubmitting(false);
     }
@@ -166,16 +166,6 @@ function Proyectos() {
       console.error("Error al eliminar proyecto:", err);
       alert("Error al eliminar el proyecto");
     }
-  };
-
-  const formatDate = (dateString) => {
-    if (!dateString) return "N/A";
-    const date = new Date(dateString);
-    return date.toLocaleDateString("es-ES", {
-      year: "numeric",
-      month: "short",
-      day: "numeric"
-    });
   };
 
   // Combinar proyectos creados y como colaborador para mostrar en la tabla
@@ -313,7 +303,7 @@ function Proyectos() {
                     <td>
                       <span className="date-text">
                         <Calendar size={14} />
-                        {formatDate(proyecto.updated_at)}
+                        {formatDate(proyecto.updated_at, "N/A")}
                       </span>
                     </td>
                     <td>

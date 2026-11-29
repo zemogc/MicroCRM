@@ -1,4 +1,5 @@
 import api from './api';
+import { apiErrorMessage } from '../utils/format';
 
 // Servicio de autenticación
 const authService = {
@@ -12,7 +13,8 @@ const authService = {
       }
       return response.data;
     } catch (error) {
-      throw error.response?.data?.detail || 'Error al registrar usuario';
+      // Un 422 trae detail como lista de errores: se convierte en texto para poder mostrarlo
+      throw apiErrorMessage(error, 'Error al registrar usuario');
     }
   },
 
@@ -26,7 +28,7 @@ const authService = {
       }
       return response.data;
     } catch (error) {
-      throw error.response?.data?.detail || 'Error al iniciar sesión';
+      throw apiErrorMessage(error, 'Error al iniciar sesión');
     }
   },
 
@@ -42,13 +44,10 @@ const authService = {
   },
 
   // Obtener información del usuario actual
+  // Lanza el error de axios tal cual: quien llama necesita el código de estado
   getCurrentUser: async () => {
-    try {
-      const response = await api.get('/api/auth/me');
-      return response.data;
-    } catch (error) {
-      throw error.response?.data?.detail || 'Error al obtener usuario';
-    }
+    const response = await api.get('/api/auth/me');
+    return response.data;
   },
 
   // Obtener token almacenado

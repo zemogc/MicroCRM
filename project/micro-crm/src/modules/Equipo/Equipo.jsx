@@ -36,16 +36,22 @@ export default function Equipo() {
   const [loadingMembers, setLoadingMembers] = useState(true);
 
   useEffect(() => {
+    // Al cambiar la búsqueda se descarta la respuesta pendiente: si llegaba tarde, pisaba la nueva
+    let current = true;
     const timer = setTimeout(() => {
       api.get("/api/users/", { params: { limit: 50, order_by: "name", order_dir: "asc", search: search.trim() || undefined } })
         .then((res) => {
+          if (!current) return;
           setMembers(res.data.items);
           setMembersTotal(res.data.total);
         })
-        .catch(() => setMembers([]))
-        .finally(() => setLoadingMembers(false));
+        .catch(() => current && setMembers([]))
+        .finally(() => current && setLoadingMembers(false));
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [search]);
 
   const handleProfileSubmit = async (e) => {

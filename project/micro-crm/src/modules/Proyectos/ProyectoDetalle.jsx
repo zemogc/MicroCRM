@@ -1,7 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
 import { fetchAllClients } from "../../services/clientsService";
+import { fetchAllPages } from "../../services/fetchAllPages";
+import { apiErrorMessage, dateInputToIso, formatDate, toLocalDateInput } from "../../utils/format";
 import {
   X,
   Users,
@@ -71,6 +73,21 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
   const [editingInfo, setEditingInfo] = useState(false);
   const [savingInfo, setSavingInfo] = useState(false);
 
+  // Un doble clic (o Enter repetido) en un formulario no debe crear dos tareas o dos miembros
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const runOnce = async (action) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await action();
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
   const fetchProjectData = useCallback(async () => {
     try {
       setLoading(true);
@@ -80,12 +97,13 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
       const [membersRes, tasksRes, usersRes, projectRolesRes] = await Promise.all([
         api.get(`/api/project-members/project/${proyecto.id}`),
         api.get(`/api/tasks/project/${proyecto.id}`),
-        api.get("/api/users/", { params: { limit: 100 } }),
+        // Todas las páginas: con más de 100 usuarios, los demás no aparecían para asignar ni agregar
+        fetchAllPages("/api/users/", { order_by: "name", order_dir: "asc" }),
         api.get(`/api/project-roles/project/${proyecto.id}`)
       ]);
       
       const membersData = membersRes.data || [];
-      const allUsersData = usersRes.data.items || [];
+      const allUsersData = usersRes;
       
       // Agregar el creador del proyecto como miembro con rol especial
       const creator = allUsersData.find(u => u.id === proyecto.id_user);
@@ -144,7 +162,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
       setEditingInfo(false);
       onUpdate?.(response.data);
     } catch (err) {
-      alert(err.response?.data?.detail || "Error al actualizar el proyecto");
+      alert(apiErrorMessage(err, "Error al actualizar el proyecto"));
     } finally {
       setSavingInfo(false);
     }
@@ -152,21 +170,23 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
 
   // ============ GESTIÓN DE MIEMBROS ============
   
-  const handleAddMember = async (e) => {
+  const handleAddMember = (e) => {
     e.preventDefault();
-    try {
-      await api.post("/api/project-members/", memberForm);
-      await fetchProjectData();
-      setShowAddMemberModal(false);
-      setMemberForm({
-        user_id: "",
-        project_role_id: "",
-        project_id: proyecto.id
-      });
-    } catch (err) {
-      console.error("Error al agregar miembro:", err);
-      alert(err.response?.data?.detail || "Error al agregar miembro");
-    }
+    return runOnce(async () => {
+      try {
+        await api.post("/api/project-members/", memberForm);
+        await fetchProjectData();
+        setShowAddMemberModal(false);
+        setMemberForm({
+          user_id: "",
+          project_role_id: "",
+          project_id: proyecto.id
+        });
+      } catch (err) {
+        console.error("Error al agregar miembro:", err);
+        alert(apiErrorMessage(err, "Error al agregar miembro"));
+      }
+    });
   };
 
   const handleDeleteMember = async (memberId) => {
@@ -177,7 +197,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
       await fetchProjectData();
     } catch (err) {
       console.error("Error al eliminar miembro:", err);
-      alert("Error al eliminar miembro");
+      alert(apiErrorMessage(err, "Error al eliminar miembro"));
     }
   };
 
@@ -187,30 +207,32 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
       await fetchProjectData();
     } catch (err) {
       console.error("Error al actualizar rol:", err);
-      alert("Error al actualizar rol");
+      alert(apiErrorMessage(err, "Error al actualizar rol"));
     }
   };
 
   // ============ GESTIÓN DE TAREAS ============
   
-  const handleAddTask = async (e) => {
+  const handleAddTask = (e) => {
     e.preventDefault();
-    try {
-      await api.post("/api/tasks/", taskForm);
-      await fetchProjectData();
-      setShowAddTaskModal(false);
-      setTaskForm({
-        project_id: proyecto.id,
-        title: "",
-        description: "",
-        status: "pending",
-        assigned_to: null,
-        due_date: null
-      });
-    } catch (err) {
-      console.error("Error al crear tarea:", err);
-      alert(err.response?.data?.detail || "Error al crear tarea");
-    }
+    return runOnce(async () => {
+      try {
+        await api.post("/api/tasks/", { ...taskForm, due_date: dateInputToIso(taskForm.due_date) });
+        await fetchProjectData();
+        setShowAddTaskModal(false);
+        setTaskForm({
+          project_id: proyecto.id,
+          title: "",
+          description: "",
+          status: "pending",
+          assigned_to: null,
+          due_date: null
+        });
+      } catch (err) {
+        console.error("Error al crear tarea:", err);
+        alert(apiErrorMessage(err, "Error al crear tarea"));
+      }
+    });
   };
 
   const handleEditTask = (task) => {
@@ -221,27 +243,30 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
       description: task.description || "",
       status: task.status,
       assigned_to: task.assigned_to,
-      due_date: task.due_date ? task.due_date.split('T')[0] : null
+      // Día local: el día UTC (split('T')) corría la fecha uno hacia adelante desde las 19:00 en Bogotá
+      due_date: task.due_date ? toLocalDateInput(task.due_date) : null
     });
     setShowEditTaskModal(true);
   };
 
-  const handleUpdateTask = async (e) => {
+  const handleUpdateTask = (e) => {
     e.preventDefault();
-    try {
-      // Si es colaborador, solo enviar el status
-      const updateData = isOwner 
-        ? taskForm 
-        : { status: taskForm.status };
-        
-      await api.put(`/api/tasks/${selectedTask.id}`, updateData);
-      await fetchProjectData();
-      setShowEditTaskModal(false);
-      setSelectedTask(null);
-    } catch (err) {
-      console.error("Error al actualizar tarea:", err);
-      alert("Error al actualizar tarea");
-    }
+    return runOnce(async () => {
+      try {
+        // Si es colaborador, solo enviar el status
+        const updateData = isOwner
+          ? { ...taskForm, due_date: dateInputToIso(taskForm.due_date) }
+          : { status: taskForm.status };
+
+        await api.put(`/api/tasks/${selectedTask.id}`, updateData);
+        await fetchProjectData();
+        setShowEditTaskModal(false);
+        setSelectedTask(null);
+      } catch (err) {
+        console.error("Error al actualizar tarea:", err);
+        alert(apiErrorMessage(err, "Error al actualizar tarea"));
+      }
+    });
   };
 
   const handleDeleteTask = async (taskId) => {
@@ -252,7 +277,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
       await fetchProjectData();
     } catch (err) {
       console.error("Error al eliminar tarea:", err);
-      alert("Error al eliminar tarea");
+      alert(apiErrorMessage(err, "Error al eliminar tarea"));
     }
   };
 
@@ -311,12 +336,6 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
 
   // ============ HELPERS ============
   
-  const formatDate = (dateString) => {
-    if (!dateString) return "Sin fecha";
-    const date = new Date(dateString);
-    return date.toLocaleDateString("es-ES", { year: "numeric", month: "short", day: "numeric" });
-  };
-
   const getTasksByStatus = (status) => {
     return tasks.filter(t => t.status === status);
   };
@@ -752,7 +771,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
                       >
                         Cancelar
                       </button>
-                      <button type="submit" className="btn btn-primary">
+                      <button type="submit" className="btn btn-primary" disabled={saving}>
                         <UserPlus size={22} strokeWidth={2.5} />
                         Agregar Miembro
                       </button>
@@ -920,7 +939,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
                       >
                         Cancelar
                       </button>
-                      <button type="submit" className="btn btn-primary">
+                      <button type="submit" className="btn btn-primary" disabled={saving}>
                         {showEditTaskModal ? (
                           <>
                             <Edit2 size={22} strokeWidth={2.5} />

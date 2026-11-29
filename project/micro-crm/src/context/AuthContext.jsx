@@ -30,10 +30,14 @@ export const AuthProvider = ({ children }) => {
             const currentUser = await authService.getCurrentUser();
             setUser(currentUser);
             localStorage.setItem('user', JSON.stringify(currentUser));
-          } catch {
-            // Si el token es inválido, limpiar
-            authService.logout();
-            setUser(null);
+          } catch (err) {
+            // Solo un token rechazado (401) o una cuenta desactivada (403) cierran la sesión.
+            // Un 500 o la API caída (p. ej. reiniciando) dejaban a la persona fuera y sin token.
+            const status = err?.response?.status;
+            if (status === 401 || status === 403) {
+              authService.logout();
+              setUser(null);
+            }
           }
         }
       } catch (err) {

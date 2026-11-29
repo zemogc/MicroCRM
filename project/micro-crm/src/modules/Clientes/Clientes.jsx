@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import api from "../../services/api";
 import { fetchAllClients } from "../../services/clientsService";
 import StatusBadge from "../../components/StatusBadge";
 import { CLIENT_STATUS } from "../../constants/status";
-import { apiErrorMessage, formatDate } from "../../utils/format";
+import { apiErrorMessage, formatDate, toLocalDateInput } from "../../utils/format";
 import { downloadCsv } from "../../utils/csv";
 import {
   Users,
@@ -45,8 +45,8 @@ const CSV_COLUMNS = [
   { header: "Estado", value: (c) => CLIENT_STATUS[c.status]?.label ?? c.status },
   { header: "Proyectos", value: (c) => c.projects_count },
   { header: "Notas", value: (c) => c.notes },
-  { header: "Creado", value: (c) => c.created_at?.slice(0, 10) },
-  { header: "Actualizado", value: (c) => c.updated_at?.slice(0, 10) },
+  { header: "Creado", value: (c) => toLocalDateInput(c.created_at) },
+  { header: "Actualizado", value: (c) => toLocalDateInput(c.updated_at) },
 ];
 
 const STAT_CARDS = [
@@ -83,7 +83,12 @@ export default function Clientes() {
     return () => clearTimeout(timer);
   }, [search]);
 
+  // Solo la petición más reciente puede pintar la tabla: al escribir rápido, la respuesta
+  // de una búsqueda anterior que llegaba tarde reemplazaba los resultados de la actual
+  const lastRequest = useRef(0);
+
   const fetchClientes = useCallback(async () => {
+    const requestId = ++lastRequest.current;
     try {
       setError("");
       const [listRes, summaryRes] = await Promise.all([
@@ -99,13 +104,14 @@ export default function Clientes() {
         }),
         api.get("/api/dashboard/summary")
       ]);
+      if (requestId !== lastRequest.current) return;
       setClientes(listRes.data.items);
       setTotal(listRes.data.total);
       setCounts(summaryRes.data.clients.by_status);
     } catch (err) {
-      setError(apiErrorMessage(err, "Error al cargar los clientes"));
+      if (requestId === lastRequest.current) setError(apiErrorMessage(err, "Error al cargar los clientes"));
     } finally {
-      setLoading(false);
+      if (requestId === lastRequest.current) setLoading(false);
     }
   }, [page, debouncedSearch, statusFilter]);
 

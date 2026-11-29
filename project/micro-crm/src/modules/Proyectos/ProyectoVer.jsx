@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
+import { formatDate } from "../../utils/format";
 import {
   X,
   Users,
@@ -89,12 +90,6 @@ function ProyectoVer({ proyecto, onClose }) {
         {config.label}
       </span>
     );
-  };
-
-  const formatDate = (dateString) => {
-    if (!dateString) return "Sin fecha";
-    const date = new Date(dateString);
-    return date.toLocaleDateString("es-ES", { year: "numeric", month: "short", day: "numeric" });
   };
 
   const getTasksByStatus = (status) => {
