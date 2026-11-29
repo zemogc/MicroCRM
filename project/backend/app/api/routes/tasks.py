@@ -98,8 +98,8 @@ def list_tasks(
 
 @router.post("/update-overdue")
 def update_overdue_tasks_endpoint(session: SessionDep, current_user: CurrentUser) -> dict:
-    """Update tasks to overdue status if their due date has passed"""
-    updated_count = update_overdue_tasks(session)
+    """Update tasks to overdue status if their due date has passed (only the user's projects)"""
+    updated_count = update_overdue_tasks(session, accessible_project_ids(current_user.id))
     return {
         "message": f"Successfully updated {updated_count} tasks to overdue status",
         "updated_count": updated_count,
@@ -110,7 +110,7 @@ def update_overdue_tasks_endpoint(session: SessionDep, current_user: CurrentUser
 def get_overdue_count(session: SessionDep, current_user: CurrentUser) -> dict:
     """Get count of tasks that should be marked as overdue"""
     return {
-        "overdue_count": get_overdue_tasks_count(session),
+        "overdue_count": get_overdue_tasks_count(session, accessible_project_ids(current_user.id)),
         "timestamp": utcnow().isoformat()
     }
 
@@ -134,7 +134,12 @@ def list_tasks_by_user(user_id: int, session: SessionDep, current_user: CurrentU
     # Auto-update overdue tasks before returning
     update_overdue_tasks(session)
 
-    statement = select(Task).where(Task.assigned_to == user_id).order_by(Task.created_at.desc())
+    # Solo tareas de proyectos a los que el usuario aún tiene acceso
+    statement = (
+        select(Task)
+        .where(Task.assigned_to == user_id, Task.project_id.in_(accessible_project_ids(user_id)))
+        .order_by(Task.created_at.desc())
+    )
     tasks = session.exec(statement).all()
     return [enrich_task_response(task, session) for task in tasks]
 
