@@ -182,6 +182,15 @@ def update_task(task_id: int, payload: TaskUpdate, session: SessionDep, current_
     for key, value in update_data.items():
         setattr(task, key, value)
 
+    # La automatización solo marca "overdue", nunca lo quita: una tarea reprogramada (o sin
+    # fecha) seguía atrasada para siempre. El formulario del dueño reenvía status="overdue"
+    # junto a la fecha nueva, así que eso no cuenta como elegirlo. Si vuelve a vencer, la
+    # automatización la marca otra vez.
+    if task.status == "overdue" and update_data.get("status", "overdue") == "overdue" and (
+        task.due_date is None or task.due_date >= utcnow()
+    ):
+        task.status = "pending"
+
     session.add(task)
     session.commit()
     session.refresh(task)

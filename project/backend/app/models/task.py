@@ -30,7 +30,12 @@ def _to_utc_naive(v: Optional[datetime]) -> Optional[datetime]:
     Sin esto, "10:00-05:00" quedaba guardado como 10:00 UTC y la tarea vencía 5 horas antes.
     """
     if v is not None and v.tzinfo is not None:
-        return v.astimezone(timezone.utc).replace(tzinfo=None)
+        try:
+            return v.astimezone(timezone.utc).replace(tzinfo=None)
+        except OverflowError:
+            # p. ej. 9999-12-31T23:59:59-05:00: en UTC pasa del año 9999. Pydantic solo
+            # convierte ValueError en 422; un OverflowError llegaba como 500.
+            raise ValueError("La fecha de vencimiento está fuera de rango") from None
     return v
 
 
