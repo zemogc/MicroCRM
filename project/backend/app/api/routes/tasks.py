@@ -14,7 +14,7 @@ from ...core.permissions import (
     get_owned_project,
     is_project_member,
 )
-from ...core.query import apply_ordering, count_rows
+from ...core.query import MAX_SKIP, apply_ordering, count_rows
 from ...core.task_automation import update_overdue_tasks, get_overdue_tasks_count
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -62,7 +62,7 @@ def get_task_or_404(session: Session, task_id: int, current_user: User) -> tuple
 def list_tasks(
     session: SessionDep,
     current_user: CurrentUser,
-    skip: int = Query(default=0, ge=0, description="Number of records to skip"),
+    skip: int = Query(default=0, ge=0, le=MAX_SKIP, description="Number of records to skip"),
     limit: int = Query(default=10, ge=1, le=100, description="Number of records to return"),
     order_by: str = Query(default="created_at", description="Field to order by"),
     order_dir: str = Query(default="desc", description="Order direction (asc or desc)"),
@@ -75,9 +75,8 @@ def list_tasks(
     statement = select(Task).where(Task.project_id.in_(accessible_project_ids(current_user.id)))
 
     if search:
-        search_filter = f"%{search}%"
         statement = statement.where(
-            (Task.title.like(search_filter)) | (Task.description.like(search_filter))
+            (Task.title.contains(search, autoescape=True)) | (Task.description.contains(search, autoescape=True))
         )
 
     if status:

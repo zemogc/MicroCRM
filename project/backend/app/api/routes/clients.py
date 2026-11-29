@@ -7,7 +7,7 @@ from ...models.user import User
 from ...models.pagination import PaginatedResponse
 from ...core.auth import CurrentUser, SessionDep
 from ...core.clock import utcnow
-from ...core.query import apply_ordering, count_rows
+from ...core.query import MAX_SKIP, apply_ordering, count_rows
 
 router = APIRouter(prefix="/clients", tags=["clients"])
 
@@ -29,7 +29,7 @@ def build_client_response(client: Client, session: Session) -> ClientResponse:
 def list_clients(
     session: SessionDep,
     current_user: CurrentUser,
-    skip: int = Query(default=0, ge=0, description="Number of records to skip"),
+    skip: int = Query(default=0, ge=0, le=MAX_SKIP, description="Number of records to skip"),
     limit: int = Query(default=10, ge=1, le=100, description="Number of records to return"),
     order_by: str = Query(default="updated_at", description="Field to order by"),
     order_dir: str = Query(default="desc", description="Order direction (asc or desc)"),
@@ -40,11 +40,10 @@ def list_clients(
     statement = select(Client).where(Client.owner_id == current_user.id)
 
     if search:
-        search_filter = f"%{search}%"
         statement = statement.where(
-            (Client.name.like(search_filter))
-            | (Client.company.like(search_filter))
-            | (Client.email.like(search_filter))
+            (Client.name.contains(search, autoescape=True))
+            | (Client.company.contains(search, autoescape=True))
+            | (Client.email.contains(search, autoescape=True))
         )
 
     if status:

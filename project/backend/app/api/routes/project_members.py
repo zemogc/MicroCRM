@@ -9,7 +9,7 @@ from ...models.task import Task
 from ...models.pagination import PaginatedResponse
 from ...core.auth import CurrentUser, SessionDep
 from ...core.permissions import accessible_project_ids, ensure_self, get_accessible_project, get_owned_project
-from ...core.query import apply_ordering, count_rows
+from ...core.query import MAX_SKIP, apply_ordering, count_rows
 
 router = APIRouter(prefix="/project-members", tags=["project-members"])
 
@@ -47,7 +47,7 @@ def get_member_as_owner(session: Session, member_id: int, current_user: User) ->
 def list_project_members(
     session: SessionDep,
     current_user: CurrentUser,
-    skip: int = Query(default=0, ge=0, description="Number of records to skip"),
+    skip: int = Query(default=0, ge=0, le=MAX_SKIP, description="Number of records to skip"),
     limit: int = Query(default=10, ge=1, le=100, description="Number of records to return"),
     order_by: str = Query(default="created_at", description="Field to order by"),
     order_dir: str = Query(default="desc", description="Order direction (asc or desc)"),

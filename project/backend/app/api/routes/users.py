@@ -7,7 +7,7 @@ from ...core.auth import CurrentUser, SessionDep
 from ...core.cascade import delete_user_tree
 from ...core.clock import utcnow
 from ...core.permissions import ensure_self
-from ...core.query import apply_ordering, count_rows
+from ...core.query import MAX_SKIP, apply_ordering, count_rows
 from ...core.security import hash_password
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/users", tags=["users"])
 def list_users(
     session: SessionDep,
     current_user: CurrentUser,
-    skip: int = Query(default=0, ge=0, description="Number of records to skip"),
+    skip: int = Query(default=0, ge=0, le=MAX_SKIP, description="Number of records to skip"),
     limit: int = Query(default=10, ge=1, le=100, description="Number of records to return"),
     order_by: str = Query(default="updated_at", description="Field to order by"),
     order_dir: str = Query(default="desc", description="Order direction (asc or desc)"),
@@ -27,9 +27,8 @@ def list_users(
     statement = select(User)
 
     if search:
-        search_filter = f"%{search}%"
         statement = statement.where(
-            (User.name.like(search_filter)) | (User.email.like(search_filter))
+            (User.name.contains(search, autoescape=True)) | (User.email.contains(search, autoescape=True))
         )
 
     if active is not None:
