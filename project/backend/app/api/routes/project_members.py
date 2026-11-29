@@ -1,10 +1,11 @@
 from fastapi import APIRouter, HTTPException, Query
-from sqlmodel import Session, select
+from sqlmodel import Session, select, update
 from typing import List, Optional
 from ...models.project_member import ProjectMember, ProjectMemberCreate, ProjectMemberUpdate, ProjectMemberResponse
 from ...models.user import User
 from ...models.project_role import ProjectRole
 from ...models.project import Project
+from ...models.task import Task
 from ...models.pagination import PaginatedResponse
 from ...core.auth import CurrentUser, SessionDep
 from ...core.permissions import accessible_project_ids, ensure_self, get_accessible_project, get_owned_project
@@ -157,6 +158,12 @@ def update_project_member(
 def delete_project_member(member_id: int, session: SessionDep, current_user: CurrentUser):
     """Remove user from project (owner only)"""
     member = get_member_as_owner(session, member_id, current_user)
+    # Sus tareas en este proyecto quedan sin asignar: ya no es miembro y no debe verlas
+    session.exec(
+        update(Task)
+        .where(Task.project_id == member.project_id, Task.assigned_to == member.user_id)
+        .values(assigned_to=None)
+    )
     session.delete(member)
     session.commit()
     return None
