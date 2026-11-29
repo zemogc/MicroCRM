@@ -3,7 +3,7 @@ import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
 import StatusBadge from "../../components/StatusBadge";
 import { TASK_STATUS } from "../../constants/status";
-import { apiErrorMessage, formatDate } from "../../utils/format";
+import { apiErrorMessage, formatDate, toLocalDateInput } from "../../utils/format";
 import { downloadCsv } from "../../utils/csv";
 import {
   ListTodo,
@@ -34,8 +34,8 @@ const CSV_COLUMNS = [
   { header: "Descripción", value: (t) => t.description },
   { header: "Proyecto", value: (t) => t.project_name },
   { header: "Estado", value: (t) => TASK_STATUS[t.status]?.label ?? t.status },
-  { header: "Vencimiento", value: (t) => t.due_date?.slice(0, 10) },
-  { header: "Creada", value: (t) => t.created_at?.slice(0, 10) },
+  { header: "Vencimiento", value: (t) => toLocalDateInput(t.due_date) },
+  { header: "Creada", value: (t) => toLocalDateInput(t.created_at) },
 ];
 
 // Siguiente paso que puede dar quien tiene la tarea asignada
