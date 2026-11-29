@@ -258,13 +258,14 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
 
   // Actualización optimista: la tarjeta cambia de columna al instante y se revierte si la API lo rechaza
   const handleChangeTaskStatus = async (taskId, newStatus) => {
-    const previous = tasks;
+    // Solo se revierte esta tarea: otras pudieron cambiar mientras tanto
+    const previous = tasks.find((t) => t.id === taskId);
     setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)));
     try {
       const response = await api.put(`/api/tasks/${taskId}`, { status: newStatus });
       setTasks((prev) => prev.map((t) => (t.id === taskId ? response.data : t)));
     } catch (err) {
-      setTasks(previous);
+      setTasks((prev) => prev.map((t) => (t.id === taskId ? previous : t)));
       alert(err.response?.data?.detail || "Error al cambiar estado");
     }
   };

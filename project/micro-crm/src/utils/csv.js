@@ -3,7 +3,9 @@ const SEPARATOR = ";";
 
 const escapeCell = (value) => {
   if (value === null || value === undefined) return "";
-  const text = String(value);
+  let text = String(value);
+  // Excel evalúa las celdas que empiezan con = + - @ (p. ej. "+57 300..." o "=HYPERLINK(...)")
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 

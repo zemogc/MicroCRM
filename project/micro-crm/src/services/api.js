@@ -24,11 +24,14 @@ api.interceptors.request.use(
   }
 );
 
+// Un 401 en estas rutas es "credenciales incorrectas", no una sesión vencida
+const AUTH_ATTEMPTS = ['/api/auth/login', '/api/auth/register'];
+
 // Interceptor para manejar errores de respuesta
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !AUTH_ATTEMPTS.includes(error.config?.url)) {
       // Token inválido o expirado
       localStorage.removeItem('token');
       localStorage.removeItem('user');
