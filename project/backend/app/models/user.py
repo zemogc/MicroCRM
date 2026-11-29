@@ -70,6 +70,14 @@ class UserUpdate(SQLModel):
     email: Optional[EmailStr] = Field(default=None, max_length=150)
     active: Optional[bool] = None
 
+    @field_validator("name", "email", "active", mode="before")
+    @classmethod
+    def reject_null(cls, v):
+        # Campo obligatorio en la tabla: null explícito es un error de entrada (422), no un 500.
+        if v is None:
+            raise ValueError("no puede ser nulo; omite el campo para dejarlo igual")
+        return v
+
     @field_validator("name")
     @classmethod
     def validate_name(cls, v):

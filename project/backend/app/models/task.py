@@ -74,6 +74,14 @@ class TaskUpdate(SQLModel):
     assigned_to: Optional[int] = None
     due_date: Optional[datetime] = None
 
+    @field_validator("title", "status", mode="before")
+    @classmethod
+    def reject_null(cls, v):
+        # Campo obligatorio en la tabla: null explícito es un error de entrada (422), no un 500.
+        if v is None:
+            raise ValueError("no puede ser nulo; omite el campo para dejarlo igual")
+        return v
+
     @field_validator("title")
     @classmethod
     def validate_title(cls, v):
