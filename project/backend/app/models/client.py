@@ -70,6 +70,14 @@ class ClientUpdate(SQLModel):
     status: Optional[str] = Field(default=None, max_length=20)
     notes: Optional[str] = Field(default=None, max_length=500)
 
+    @field_validator("status", mode="before")
+    @classmethod
+    def reject_null(cls, v):
+        # Campo obligatorio en la tabla: null explícito es un error de entrada (422), no un 500.
+        if v is None:
+            raise ValueError("no puede ser nulo; omite el campo para dejarlo igual")
+        return v
+
     @field_validator("company", "email", "phone", "notes", mode="before")
     @classmethod
     def empty_strings_are_null(cls, v):
