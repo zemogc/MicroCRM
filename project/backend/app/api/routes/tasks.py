@@ -22,6 +22,7 @@ router = APIRouter(prefix="/tasks", tags=["tasks"])
 # The assignee moves their task through the flow; completing (approving), cancelling and
 # marking it overdue are left to the owner and the scheduler (see the README lifecycle)
 COLLABORATOR_STATUSES = {"pending", "in_progress", "in_review"}
+CLOSED_STATUSES = {"completed", "cancelled"}
 
 def enrich_task_response(task: Task, session: Session) -> TaskResponse:
     """Helper function to enrich task with related information"""
@@ -181,6 +182,9 @@ def update_task(task_id: int, payload: TaskUpdate, session: SessionDep, current_
             raise HTTPException(status_code=403, detail="Only the owner or the assigned user can update this task")
         if set(update_data) - {"status"}:
             raise HTTPException(status_code=403, detail="Collaborators can only change the task status")
+        # Completada (aprobada) o cancelada es una decisión del dueño: el asignado no la reabre
+        if task.status in CLOSED_STATUSES and update_data.get("status", task.status) != task.status:
+            raise HTTPException(status_code=403, detail="Only the project owner can reopen a completed or cancelled task")
         if update_data.get("status") not in COLLABORATOR_STATUSES | {None, task.status}:
             raise HTTPException(status_code=403, detail="Only the project owner can complete or cancel a task")
 

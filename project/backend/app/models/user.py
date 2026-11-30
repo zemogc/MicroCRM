@@ -25,6 +25,19 @@ def validate_password_strength(v: str) -> str:
     return v
 
 
+def ensure_encodable(v: str) -> str:
+    """Rechaza un sustituto UTF-16 suelto (JSON "\\ud800"): passlib no lo puede codificar y daba 500.
+
+    Los campos con restricciones (max_length) ya los rechaza Pydantic; los que no tienen ninguna
+    llegan tal cual.
+    """
+    try:
+        v.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("La contraseña contiene caracteres no válidos") from None
+    return v
+
+
 def _clean_name(v: Optional[str]) -> Optional[str]:
     if v is None:
         return v
@@ -110,9 +123,19 @@ class UserLogin(SQLModel):
     email: EmailStr
     password: str
 
+    @field_validator("password")
+    @classmethod
+    def validate_encodable(cls, v):
+        return ensure_encodable(v)
+
 class PasswordChange(SQLModel):
     current_password: str
     new_password: str = Field(max_length=255)
+
+    @field_validator("current_password")
+    @classmethod
+    def validate_encodable(cls, v):
+        return ensure_encodable(v)
 
     @field_validator("new_password")
     @classmethod
