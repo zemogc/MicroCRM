@@ -14,6 +14,7 @@ from .core.exceptions import (
 )
 from .core.scheduler import start_scheduler, stop_scheduler
 from .api.routes import auth, users, projects, tasks, project_members, project_roles, clients, dashboard
+from .core.middleware import UnhandledErrorMiddleware
 
 API_VERSION = "1.0.0"
 
@@ -42,6 +43,9 @@ app = FastAPI(
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json"
 )
+
+# Added before CORS so it runs inside it: an unexpected 500 also carries the CORS headers
+app.add_middleware(UnhandledErrorMiddleware)
 
 # CORS middleware
 app.add_middleware(

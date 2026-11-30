@@ -46,7 +46,8 @@ def get_summary(session: SessionDep, current_user: CurrentUser) -> dict:
         TASK_STATUSES,
     )
     assigned_total = sum(tasks_by_status.values())
-    completion_rate = round(tasks_by_status["completed"] * 100 / assigned_total) if assigned_total else 0
+    # Rounded down: round() showed 100 % with tasks still open (199 of 200 is 99.5 -> 100)
+    completion_rate = tasks_by_status["completed"] * 100 // assigned_total if assigned_total else 0
 
     clients_by_status = count_by(
         session, Client.status,
