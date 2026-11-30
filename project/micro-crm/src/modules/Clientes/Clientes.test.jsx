@@ -75,3 +75,46 @@ describe("Clientes", () => {
     expect(value("Actualizado")).toBe("2026-11-29");
   });
 });
+
+describe("Clientes: paginación con filtro", () => {
+  it("al sacar del filtro el único cliente de la última página, vuelve a la página anterior", async () => {
+    // 9 prospectos: con 8 por página, el noveno queda solo en la página 2
+    let db = Array.from({ length: 9 }, (_, i) => client(i + 1, `Cliente ${i + 1}`));
+    const count = (status) => db.filter((c) => c.status === status).length;
+    api.get.mockImplementation((url, config = {}) => {
+      if (url === "/api/dashboard/summary") {
+        return Promise.resolve({
+          data: { clients: { by_status: { lead: count("lead"), active: count("active"), inactive: count("inactive") } } }
+        });
+      }
+      const { skip = 0, limit = 10, status } = config.params ?? {};
+      const pool = db.filter((c) => !status || c.status === status);
+      const items = pool.slice(skip, skip + limit);
+      return Promise.resolve({ data: { items, total: pool.length, has_more: skip + items.length < pool.length } });
+    });
+    api.put.mockImplementation((url, body) => {
+      const id = Number(url.split("/").filter(Boolean).pop());
+      db = db.map((c) => (c.id === id ? { ...c, ...body } : c));
+      return Promise.resolve({ data: db.find((c) => c.id === id) });
+    });
+
+    render(<Clientes />);
+    await screen.findByText("Cliente 1");
+    // Deja pasar la espera de la búsqueda (300 ms), que vuelve a la página 1
+    await act(() => new Promise((r) => setTimeout(r, 350)));
+
+    fireEvent.change(screen.getByLabelText("Filtrar por estado"), { target: { value: "lead" } });
+    await screen.findByText("Cliente 1");
+    fireEvent.click(screen.getByLabelText("Página siguiente"));
+    await screen.findByText("Cliente 9");
+
+    // Se pasa a "Activo": deja de cumplir el filtro y la página 2 queda vacía
+    fireEvent.click(screen.getByTitle("Editar"));
+    fireEvent.change(screen.getByLabelText("Estado"), { target: { name: "status", value: "active" } });
+    fireEvent.click(screen.getByRole("button", { name: /Guardar Cambios/ }));
+
+    expect(await screen.findByText("Cliente 1")).toBeTruthy();
+    expect(screen.queryByText("Sin resultados")).toBeNull();
+    expect(screen.getByText("1 / 1")).toBeTruthy();
+  });
+});

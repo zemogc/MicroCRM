@@ -105,6 +105,14 @@ export default function Clientes() {
         api.get("/api/dashboard/summary")
       ]);
       if (requestId !== lastRequest.current) return;
+      // La página quedó fuera de rango (p. ej. se editó el único cliente de la última página y
+      // dejó de cumplir el filtro): sin esto se mostraba "Sin resultados" y sin paginación,
+      // aunque el filtro sí tuviera clientes en las páginas anteriores
+      const lastPage = Math.max(0, Math.ceil(listRes.data.total / PAGE_SIZE) - 1);
+      if (listRes.data.items.length === 0 && page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
       setClientes(listRes.data.items);
       setTotal(listRes.data.total);
       setCounts(summaryRes.data.clients.by_status);

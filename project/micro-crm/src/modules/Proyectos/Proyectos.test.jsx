@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import api from "../../services/api";
 import Proyectos from "./Proyectos";
 import ProyectoVer from "./ProyectoVer";
@@ -92,12 +92,83 @@ describe("ProyectoVer", () => {
           data: [{ id: 5, project_id: 1, title: "Diseño", status: "pending", due_date: "2026-11-30T02:00:00" }]
         });
       }
-      if (url === "/api/users/") return Promise.resolve({ data: { items: [], total: 0, has_more: false } });
+      if (url === "/api/project-members/project/1") return Promise.resolve({ data: [] });
       return Promise.reject(new Error(`GET inesperado: ${url}`));
     });
 
     render(<ProyectoVer proyecto={project(1, 1, "Web")} onClose={() => {}} />);
     await screen.findByText("Diseño");
     expect(screen.getByText("29 nov 2026")).toBeTruthy();
+  });
+});
+
+describe("ProyectoVer: miembros", () => {
+  it("lista a los colaboradores del proyecto, no solo al creador", async () => {
+    api.get.mockImplementation((url) => {
+      if (url === "/api/tasks/project/1") return Promise.resolve({ data: [] });
+      if (url === "/api/project-members/project/1") {
+        return Promise.resolve({
+          data: [{
+            id: 7,
+            project_id: 1,
+            user_id: 2,
+            project_role_id: 3,
+            created_at: "2026-02-01T15:00:00",
+            user_name: "Beto",
+            user_email: "beto@x.com",
+            role_name: "Diseñador"
+          }]
+        });
+      }
+      return Promise.reject(new Error(`GET inesperado: ${url}`));
+    });
+
+    render(<ProyectoVer proyecto={{ ...project(1, 1, "Web"), creator_name: "Ana" }} onClose={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Miembros/ }));
+
+    expect(screen.getByRole("button", { name: /Miembros \(2\)/ })).toBeTruthy();
+    expect(screen.getByText("Ana")).toBeTruthy();
+    expect(screen.getByText("Beto")).toBeTruthy();
+    expect(screen.getByText("Diseñador")).toBeTruthy();
+  });
+});
+
+describe("Proyectos: errores del formulario Nuevo Proyecto", () => {
+  const mockEmptyLists = () =>
+    api.get.mockImplementation((url) => {
+      if (url === "/api/projects/" || url === "/api/clients/") {
+        return Promise.resolve({ data: { items: [], total: 0, has_more: false } });
+      }
+      if (url === "/api/project-members/user/1") return Promise.resolve({ data: [] });
+      return Promise.reject(new Error(`GET inesperado: ${url}`));
+    });
+
+  const openForm = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: /Nuevo Proyecto/ }));
+    return screen.getByLabelText(/Nombre del Proyecto/).closest("form");
+  };
+
+  it("el error de la API se muestra dentro del modal, no detrás de él", async () => {
+    mockEmptyLists();
+    api.post.mockRejectedValue({ response: { status: 400, data: { detail: "El cliente no existe" } } });
+
+    render(<Proyectos />);
+    const form = await openForm();
+    fireEvent.change(screen.getByLabelText(/Nombre del Proyecto/), { target: { name: "name", value: "Web" } });
+    fireEvent.submit(form);
+
+    expect(await within(form).findByText("El cliente no existe")).toBeTruthy();
+  });
+
+  it("un nombre con solo espacios avisa dentro del modal", async () => {
+    mockEmptyLists();
+
+    render(<Proyectos />);
+    const form = await openForm();
+    fireEvent.change(screen.getByLabelText(/Nombre del Proyecto/), { target: { name: "name", value: "   " } });
+    fireEvent.submit(form);
+
+    expect(within(form).getByText("El nombre del proyecto es obligatorio")).toBeTruthy();
+    expect(api.post).not.toHaveBeenCalled();
   });
 });

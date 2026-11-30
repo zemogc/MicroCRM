@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
 import StatusBadge from "../../components/StatusBadge";
@@ -51,7 +51,11 @@ function Tareas() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
-  const [updatingId, setUpdatingId] = useState(null);
+  // Tareas con un cambio de estado en vuelo. Con un solo id, avanzar una segunda tarea
+  // rehabilitaba el botón de la primera mientras su petición seguía pendiente (y al terminar
+  // la primera, el de la segunda): se podía enviar el mismo paso dos veces
+  const [updatingIds, setUpdatingIds] = useState(() => new Set());
+  const updatingRef = useRef(new Set());
 
   const fetchUserTasks = useCallback(async () => {
     try {
@@ -72,14 +76,17 @@ function Tareas() {
 
   const handleAdvance = async (tarea) => {
     const next = NEXT_STEP[tarea.status];
+    if (!next || updatingRef.current.has(tarea.id)) return;
+    updatingRef.current.add(tarea.id);
+    setUpdatingIds(new Set(updatingRef.current));
     try {
-      setUpdatingId(tarea.id);
       const response = await api.put(`/api/tasks/${tarea.id}`, { status: next.status });
       setTareas((prev) => prev.map((t) => (t.id === tarea.id ? response.data : t)));
     } catch (err) {
       setError(apiErrorMessage(err, "No se pudo actualizar la tarea"));
     } finally {
-      setUpdatingId(null);
+      updatingRef.current.delete(tarea.id);
+      setUpdatingIds(new Set(updatingRef.current));
     }
   };
 
@@ -253,9 +260,9 @@ function Tareas() {
                           <button
                             className={`btn-task-step ${next.className}`}
                             onClick={() => handleAdvance(tarea)}
-                            disabled={updatingId === tarea.id}
+                            disabled={updatingIds.has(tarea.id)}
                           >
-                            {updatingId === tarea.id ? <Loader size={14} className="spinner" /> : <NextIcon size={14} />}
+                            {updatingIds.has(tarea.id) ? <Loader size={14} className="spinner" /> : <NextIcon size={14} />}
                             {next.label}
                           </button>
                         ) : (

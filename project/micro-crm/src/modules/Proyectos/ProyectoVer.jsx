@@ -32,32 +32,26 @@ function ProyectoVer({ proyecto, onClose }) {
       setLoading(true);
       setError("");
       
-      const [tasksRes, usersRes] = await Promise.all([
+      // Los colaboradores salen de /api/project-members: antes solo se mostraba al creador y la
+      // pestaña "Miembros" decía (1) aunque el proyecto tuviera colaboradores
+      const [tasksRes, membersRes] = await Promise.all([
         api.get(`/api/tasks/project/${proyecto.id}`),
-        api.get("/api/users/", { params: { limit: 100 } })
+        api.get(`/api/project-members/project/${proyecto.id}`)
       ]);
-      
-      const allUsersData = usersRes.data.items || [];
-      
-      // Encontrar el creador del proyecto
-      const creator = allUsersData.find(u => u.id === proyecto.id_user);
-      
-      // En el nuevo esquema normalizado, solo hay un creador por proyecto
-      // No hay miembros separados, solo el creador
+
+      // El creador no es una fila de project-members: se arma con los datos que ya trae el proyecto
       const creatorAsMember = {
         id: 0, // ID temporal para el creador
         project_id: proyecto.id,
         user_id: proyecto.id_user,
-        role_id: 1, // Admin
-        user_name: creator?.name || proyecto.creator_email || "Desconocido",
-        role_name: "Admin (Creador)",
-        added_by_name: "Sistema",
+        user_name: proyecto.creator_name || proyecto.creator_email || "Desconocido",
+        user_email: proyecto.creator_email || "",
+        role_name: "Creador",
         created_at: proyecto.created_at,
         isCreator: true // Flag para identificarlo
       };
-      
-      // Solo el creador en el nuevo esquema
-      setMembers([creatorAsMember]);
+
+      setMembers([creatorAsMember, ...(membersRes.data || [])]);
       setTasks(tasksRes.data);
     } catch (err) {
       console.error("Error al cargar datos del proyecto:", err);

@@ -30,6 +30,9 @@ function Proyectos() {
   const [formData, setFormData] = useState({ name: "", description: "", client_id: "" });
   const [misClientes, setMisClientes] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  // Errores del formulario "Nuevo Proyecto": van dentro del modal. En el aviso de la página
+  // quedaban detrás del fondo del modal y parecía que "Crear Proyecto" no hacía nada
+  const [formError, setFormError] = useState("");
   const [selectedProyecto, setSelectedProyecto] = useState(null);
   const [modoEdicion, setModoEdicion] = useState(false);
 
@@ -100,6 +103,7 @@ function Proyectos() {
   }, [user?.id, fetchProyectos, fetchProjectMembers]);
 
   const handleOpenModal = () => {
+    setFormError("");
     setShowModal(true);
     setFormData({ name: "", description: "", client_id: "" });
     // Clientes para el selector (opcional)
@@ -107,7 +111,9 @@ function Proyectos() {
   };
 
   const handleCloseModal = () => {
+    if (submitting) return;
     setShowModal(false);
+    setFormError("");
     setFormData({ name: "", description: "", client_id: "" });
   };
 
@@ -123,13 +129,13 @@ function Proyectos() {
     e.preventDefault();
     
     if (!formData.name.trim()) {
-      setError("El nombre del proyecto es obligatorio");
+      setFormError("El nombre del proyecto es obligatorio");
       return;
     }
 
     try {
       setSubmitting(true);
-      setError("");
+      setFormError("");
       
       await api.post("/api/projects/", {
         name: formData.name,
@@ -137,16 +143,17 @@ function Proyectos() {
         client_id: formData.client_id ? Number(formData.client_id) : null
       });
       
+      // Cerrar modal
+      setShowModal(false);
+      setFormData({ name: "", description: "", client_id: "" });
+
       // Refrescar la lista de proyectos
       await fetchProyectos();
-      
-      // Cerrar modal
-      handleCloseModal();
       
     } catch (err) {
       console.error("Error al crear proyecto:", err);
       // detail es una lista en un 422: renderizarla tal cual rompía la página
-      setError(apiErrorMessage(err, "Error al crear el proyecto"));
+      setFormError(apiErrorMessage(err, "Error al crear el proyecto"));
     } finally {
       setSubmitting(false);
     }
@@ -370,6 +377,12 @@ function Proyectos() {
                 </div>
                 <form onSubmit={handleSubmit}>
                   <div className="modal-body">
+                    {formError && (
+                      <div className="alert alert-danger" role="alert">
+                        <AlertCircle size={18} />
+                        <span>{formError}</span>
+                      </div>
+                    )}
                     <div className="mb-3">
                       <label htmlFor="name" className="form-label">
                         Nombre del Proyecto <span className="text-danger">*</span>
