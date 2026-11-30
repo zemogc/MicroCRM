@@ -156,6 +156,11 @@ def create_task(payload: TaskCreate, session: SessionDep, current_user: CurrentU
     validate_assignee(session, project, payload.assigned_to)
 
     task = Task(**payload.model_dump())
+    # "Atrasado" lo asigna la automatización cuando vence la fecha. El formulario del dueño lo
+    # ofrece al crear, y una tarea nueva en "overdue" sin fecha o con fecha futura quedaba
+    # atrasada para siempre (la automatización nunca lo quita). Misma regla que al editar.
+    if task.status == "overdue" and (task.due_date is None or task.due_date >= utcnow()):
+        task.status = "pending"
     session.add(task)
     session.commit()
     session.refresh(task)

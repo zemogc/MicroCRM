@@ -330,6 +330,7 @@ curl -s "localhost:8000/api/clients/?status=lead" -H "Authorization: Bearer $TOK
 | `MYSQL_DATABASE` | `microcrm_db` | Base de datos |
 | `AUTO_CREATE_TABLES` | `true` | Crea las tablas que falten al iniciar |
 | `ENABLE_SCHEDULER` | `true` | Marca las tareas atrasadas cada hora |
+| `APP_TIMEZONE` | `America/Bogota` | Zona del negocio: una fecha de vencimiento sin hora (`AAAA-MM-DD`) vence al terminar ese día en esta zona |
 | `DB_ECHO` | `false` | Muestra el SQL en consola |
 | `CORS_ORIGINS` | `http://localhost:5173` | Orígenes permitidos, separados por coma |
 | `RATE_LIMIT_AUTH_PER_MIN` | `5` | Intentos de login o registro por minuto por IP |

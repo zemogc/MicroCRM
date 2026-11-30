@@ -101,5 +101,6 @@ def test_due_date_with_timezone_is_stored_in_utc(owner, project):
     assert task["due_date"] == "2026-01-01T15:00:00"
     moved = owner.put(f"/api/tasks/{task['id']}", json={"due_date": "2026-02-01T08:30:00+02:00"})
     assert moved.json()["due_date"] == "2026-02-01T06:30:00"
-    naive = create_task(owner, project, due_date="2026-03-01")  # lo que envía el frontend
-    assert naive["due_date"] == "2026-03-01T00:00:00"
+    # Fecha sin hora: vence al final de ese día en America/Bogota (APP_TIMEZONE), no a medianoche UTC
+    date_only = create_task(owner, project, due_date="2026-03-01")
+    assert date_only["due_date"] == "2026-03-02T04:59:59"

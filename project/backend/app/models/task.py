@@ -2,8 +2,11 @@ from sqlalchemy import DateTime
 from sqlmodel import SQLModel, Field
 from pydantic import field_validator
 from typing import Optional
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
+from zoneinfo import ZoneInfo
+import re
 from ..core.clock import utcnow
+from ..core.settings import get_settings
 
 # Kanban flow: pending -> in_progress -> in_review -> completed
 # 'overdue' is set automatically when due_date passes; 'cancelled' closes the task
@@ -24,12 +27,34 @@ def _clean_title(v: Optional[str]) -> Optional[str]:
     return v.strip()
 
 
+_DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _date_only_to_end_of_day(v):
+    """Una fecha sin hora ("2026-12-01") vence al terminar ese día en la zona de la app.
+
+    Pydantic la tomaba como medianoche UTC: en Bogotá la tarea pasaba a atrasada a las 19:00
+    del día anterior, antes de empezar el día en que vence (y la web la mostraba un día antes).
+    """
+    if isinstance(v, str) and _DATE_ONLY.fullmatch(v.strip()):
+        v = date.fromisoformat(v.strip())  # "2026-02-30" -> ValueError -> 422
+    if isinstance(v, date) and not isinstance(v, datetime):
+        return datetime.combine(v, time(23, 59, 59), tzinfo=ZoneInfo(get_settings().app_timezone))
+    return v
+
+
 def _to_utc_naive(v: Optional[datetime]) -> Optional[datetime]:
     """Fechas con zona horaria se pasan a UTC sin zona, como se guardan (ver core.clock).
 
     Sin esto, "10:00-05:00" quedaba guardado como 10:00 UTC y la tarea vencía 5 horas antes.
+    Las fracciones de segundo se descartan: la columna DATETIME de MySQL no las guarda y las
+    redondea, así que 23:59:59.999 quedaba en las 00:00:00 del día siguiente (y en el último
+    segundo del año 9999 pasaba al año 10000, que MySQL rechaza con un 500).
     """
-    if v is not None and v.tzinfo is not None:
+    if v is None:
+        return v
+    v = v.replace(microsecond=0)
+    if v.tzinfo is not None:
         try:
             return v.astimezone(timezone.utc).replace(tzinfo=None)
         except OverflowError:
@@ -56,6 +81,11 @@ class TaskBase(SQLModel):
     @classmethod
     def validate_status(cls, v):
         return _validate_status(v)
+
+    @field_validator("due_date", mode="before")
+    @classmethod
+    def date_only_due_date(cls, v):
+        return _date_only_to_end_of_day(v)
 
     @field_validator("due_date")
     @classmethod
@@ -96,6 +126,11 @@ class TaskUpdate(SQLModel):
     @classmethod
     def validate_status(cls, v):
         return _validate_status(v)
+
+    @field_validator("due_date", mode="before")
+    @classmethod
+    def date_only_due_date(cls, v):
+        return _date_only_to_end_of_day(v)
 
     @field_validator("due_date")
     @classmethod
