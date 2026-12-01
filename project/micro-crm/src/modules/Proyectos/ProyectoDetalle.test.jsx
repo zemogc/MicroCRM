@@ -180,3 +180,25 @@ describe("ProyectoDetalle: usuarios más allá de la primera página", () => {
     expect(options).toContain("Diego (diego@x.com)");
   });
 });
+
+describe("ProyectoDetalle: tareas cerradas por el propietario", () => {
+  it("el colaborador no puede arrastrar su tarea completada (no la reabre), pero sí las abiertas", async () => {
+    // El usuario autenticado (id 1) es colaborador: el proyecto es de otro usuario
+    tasks = [
+      { id: 5, project_id: 10, title: "Aprobada", status: "completed", assigned_to: 1, due_date: null },
+      { id: 6, project_id: 10, title: "En curso", status: "in_progress", assigned_to: 1, due_date: null }
+    ];
+    render(<ProyectoDetalle proyecto={{ ...PROYECTO, id_user: 2 }} onClose={() => {}} />);
+    await screen.findByText("Tareas del Proyecto");
+
+    expect(screen.getByText("Aprobada").closest(".task-card").getAttribute("draggable")).toBe("false");
+    expect(screen.getByText("En curso").closest(".task-card").getAttribute("draggable")).toBe("true");
+  });
+
+  it("el propietario sí puede mover una tarea completada", async () => {
+    tasks = [{ id: 5, project_id: 10, title: "Aprobada", status: "completed", assigned_to: 1, due_date: null }];
+    await renderDetalle();
+
+    expect(screen.getByText("Aprobada").closest(".task-card").getAttribute("draggable")).toBe("true");
+  });
+});

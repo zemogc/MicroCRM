@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query
-from sqlmodel import select
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, select
 from typing import Optional
 from ...models.user import User, UserCreate, UserUpdate, UserResponse
 from ...models.pagination import PaginatedResponse
@@ -11,6 +12,19 @@ from ...core.query import MAX_SKIP, apply_ordering, count_rows
 from ...core.security import hash_password
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+def commit_user(session: Session) -> None:
+    """Commit a new or changed user.
+
+    The "Email already exists" check runs before the commit; a concurrent request can take the
+    same email in between (these routes run in parallel in the thread pool) and the unique index
+    then raised an IntegrityError that reached the client as a 500.
+    """
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=400, detail="Email already exists")
 
 @router.get("/", response_model=PaginatedResponse[UserResponse])
 def list_users(
@@ -60,7 +74,7 @@ def create_user(payload: UserCreate, session: SessionDep, current_user: CurrentU
 
     user = User(**user_data)
     session.add(user)
-    session.commit()
+    commit_user(session)
     session.refresh(user)
     return UserResponse.model_validate(user)
 
@@ -89,7 +103,7 @@ def update_user(user_id: int, payload: UserUpdate, session: SessionDep, current_
     user.updated_at = utcnow()
 
     session.add(user)
-    session.commit()
+    commit_user(session)
     session.refresh(user)
     return UserResponse.model_validate(user)
 

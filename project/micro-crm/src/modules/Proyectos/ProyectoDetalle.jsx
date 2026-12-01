@@ -302,8 +302,11 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
 
   // Mismas reglas que la API: el propietario mueve cualquier tarea; el colaborador solo las suyas
   // y sin completarlas (eso lo aprueba el propietario). "Atrasado" lo asigna el sistema.
+  // Una tarea completada o cancelada tampoco la reabre el colaborador (la API responde 403).
   const COLLABORATOR_TARGETS = ["pending", "in_progress", "in_review"];
-  const canDrag = (task) => isOwner || task.assigned_to === user?.id;
+  const CLOSED_STATUSES = ["completed", "cancelled"];
+  const canDrag = (task) =>
+    isOwner || (task.assigned_to === user?.id && !CLOSED_STATUSES.includes(task.status));
   const canDropTo = (task, status) =>
     !!task &&
     task.status !== status &&
