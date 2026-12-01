@@ -80,6 +80,7 @@ CREATE TABLE project_members (
     id INTEGER NOT NULL AUTO_INCREMENT,
     created_at DATETIME NOT NULL,
     PRIMARY KEY (id),
+    CONSTRAINT uq_project_members_project_user UNIQUE (project_id, user_id),
     FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE CASCADE,
     FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE,
     FOREIGN KEY(project_role_id) REFERENCES project_roles (id) ON DELETE RESTRICT

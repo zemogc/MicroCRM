@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from contextlib import asynccontextmanager
 from .core.settings import get_settings
@@ -10,6 +11,7 @@ from .core.exceptions import (
     http_exception_handler,
     validation_exception_handler,
     sqlalchemy_exception_handler,
+    stale_data_exception_handler,
     overflow_exception_handler,
     general_exception_handler
 )
@@ -59,6 +61,7 @@ app.add_middleware(
 app.add_exception_handler(StarletteHTTPException, http_exception_handler)
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(SQLAlchemyError, sqlalchemy_exception_handler)
+app.add_exception_handler(StaleDataError, stale_data_exception_handler)
 app.add_exception_handler(OverflowError, overflow_exception_handler)
 app.add_exception_handler(Exception, general_exception_handler)
 

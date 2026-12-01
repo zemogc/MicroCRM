@@ -1,6 +1,9 @@
+import logging
 from sqlalchemy import event, inspect, text
 from sqlmodel import SQLModel, create_engine, Session
 from .settings import get_settings
+
+logger = logging.getLogger(__name__)
 
 settings = get_settings()
 
@@ -40,11 +43,36 @@ COLUMN_UPGRADES = [
 ]
 
 
+# Unique indexes added after the first release (table, index name, columns). They are only
+# created when the table has no duplicated rows: existing data is never deleted, and the app
+# keeps checking before inserting, so a database with old duplicates keeps working as before.
+UNIQUE_INDEX_UPGRADES = [
+    ("project_members", "uq_project_members_project_user", ("project_id", "user_id")),
+]
+
+
+def _has_unique_index(inspector, table: str, name: str) -> bool:
+    names = {i["name"] for i in inspector.get_indexes(table)}
+    names |= {c["name"] for c in inspector.get_unique_constraints(table)}
+    return name in names
+
+
 def upgrade_schema() -> None:
-    """Add missing nullable columns to tables created by older versions (idempotent)"""
+    """Add missing nullable columns and unique indexes to tables created by older versions (idempotent)"""
     inspector = inspect(engine)
     tables = inspector.get_table_names()
     with engine.begin() as connection:
+        for table, name, columns in UNIQUE_INDEX_UPGRADES:
+            if table not in tables or _has_unique_index(inspector, table, name):
+                continue
+            column_list = ", ".join(columns)
+            duplicated = connection.execute(text(
+                f"SELECT 1 FROM {table} GROUP BY {column_list} HAVING COUNT(*) > 1 LIMIT 1"
+            )).first()
+            if duplicated:
+                logger.warning(f"{table} has duplicated ({column_list}) rows: unique index {name} not created")
+                continue
+            connection.execute(text(f"CREATE UNIQUE INDEX {name} ON {table} ({column_list})"))
         for table, column, ddl, foreign_key in COLUMN_UPGRADES:
             if table not in tables:
                 continue

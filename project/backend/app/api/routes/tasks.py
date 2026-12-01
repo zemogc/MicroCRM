@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException, Query
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 from typing import List, Optional
 from ...models.task import Task, TaskCreate, TaskUpdate, TaskResponse
@@ -48,6 +49,19 @@ def validate_assignee(session: Session, project: Project, user_id: Optional[int]
         raise HTTPException(status_code=400, detail="assigned_to user is inactive")
     if not is_project_member(session, project, user_id):
         raise HTTPException(status_code=400, detail="assigned_to user is not a member of the project")
+
+def commit_task(session: Session, project: Project, assigned_to: Optional[int]) -> None:
+    """Commit a new or changed task.
+
+    The assignee is validated before the commit; if they delete their account in between, the
+    foreign key rejects the row and the client got a 500 instead of the 400 of a missing user.
+    """
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        validate_assignee(session, project, assigned_to)
+        raise
 
 def get_task_or_404(session: Session, task_id: int, current_user: User) -> tuple[Task, Project]:
     """Task and its project, hidden (404) if the user has no access to the project"""
@@ -158,7 +172,7 @@ def create_task(payload: TaskCreate, session: SessionDep, current_user: CurrentU
 
     task = Task(**payload.model_dump())
     session.add(task)
-    session.commit()
+    commit_task(session, project, payload.assigned_to)
     session.refresh(task)
     return enrich_task_response(task, session)
 
@@ -204,7 +218,7 @@ def update_task(task_id: int, payload: TaskUpdate, session: SessionDep, current_
         task.status = "pending"
 
     session.add(task)
-    session.commit()
+    commit_task(session, project, update_data.get("assigned_to"))
     session.refresh(task)
     return enrich_task_response(task, session)
 

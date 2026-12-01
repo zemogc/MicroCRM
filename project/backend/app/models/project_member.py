@@ -1,6 +1,6 @@
-from sqlalchemy import DateTime
+from sqlalchemy import DateTime, UniqueConstraint
 from sqlmodel import SQLModel, Field, Relationship
-from typing import Optional, List, TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 from datetime import datetime
 from ..core.clock import utcnow
 
@@ -16,7 +16,10 @@ class ProjectMemberBase(SQLModel):
 
 class ProjectMember(ProjectMemberBase, table=True):
     __tablename__ = "project_members"
-    
+    # Un usuario es miembro de un proyecto una sola vez: dos altas simultáneas pasaban la
+    # comprobación de la ruta y dejaban filas repetidas (ver core.database.upgrade_schema)
+    __table_args__ = (UniqueConstraint("project_id", "user_id", name="uq_project_members_project_user"),)
+
     id: Optional[int] = Field(default=None, primary_key=True)
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime)
     

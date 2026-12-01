@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException, Query
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select, update
 from typing import List, Optional
 from ...models.project_member import ProjectMember, ProjectMemberCreate, ProjectMemberUpdate, ProjectMemberResponse
@@ -127,7 +128,21 @@ def create_project_member(
 
     member = ProjectMember(**payload.model_dump())
     session.add(member)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # Otra petición cambió algo entre las comprobaciones y el INSERT: el índice único (alta
+        # doble) o una clave foránea (el usuario borró su cuenta) lo rechaza. Se responde lo mismo
+        # que sin carrera en vez de un 500
+        session.rollback()
+        if session.exec(select(ProjectMember).where(
+            ProjectMember.project_id == payload.project_id,
+            ProjectMember.user_id == payload.user_id
+        )).first():
+            raise HTTPException(status_code=400, detail="User is already a member of this project")
+        if not session.get(User, payload.user_id):
+            raise HTTPException(status_code=400, detail="user_id does not exist")
+        raise
     session.refresh(member)
     return enrich_project_member_response(member, session)
 

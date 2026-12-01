@@ -2,6 +2,7 @@ from fastapi import Request, status
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 import logging
 
@@ -57,6 +58,23 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
         content={
             "error": "DatabaseError",
             "detail": "An error occurred while processing your request",
+            "path": request.url.path
+        }
+    )
+
+async def stale_data_exception_handler(request: Request, exc: StaleDataError):
+    """The row was deleted by another request between reading it and saving the change (404).
+
+    E.g. a collaborator moves a task in the Kanban while the owner deletes it: the UPDATE
+    matches no row and SQLAlchemy raises StaleDataError, which reached the client as a 500.
+    """
+    logger.warning(f"Row deleted concurrently on {request.url}: {exc}")
+
+    return JSONResponse(
+        status_code=status.HTTP_404_NOT_FOUND,
+        content={
+            "error": "NotFound",
+            "detail": "The resource no longer exists",
             "path": request.url.path
         }
     )
