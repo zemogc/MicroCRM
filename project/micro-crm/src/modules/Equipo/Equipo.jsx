@@ -34,6 +34,8 @@ export default function Equipo() {
   const [members, setMembers] = useState([]);
   const [membersTotal, setMembersTotal] = useState(0);
   const [loadingMembers, setLoadingMembers] = useState(true);
+  // Sin esto, un fallo al cargar el directorio se veía igual que una búsqueda sin coincidencias
+  const [membersError, setMembersError] = useState("");
 
   useEffect(() => {
     // Al cambiar la búsqueda se descarta la respuesta pendiente: si llegaba tarde, pisaba la nueva
@@ -44,8 +46,13 @@ export default function Equipo() {
           if (!current) return;
           setMembers(res.data.items);
           setMembersTotal(res.data.total);
+          setMembersError("");
         })
-        .catch(() => current && setMembers([]))
+        .catch((err) => {
+          if (!current) return;
+          setMembers([]);
+          setMembersError(apiErrorMessage(err, "No se pudo cargar el directorio"));
+        })
         .finally(() => current && setLoadingMembers(false));
     }, 300);
     return () => {
@@ -160,7 +167,7 @@ export default function Equipo() {
         {/* Directorio */}
         <section className="equipo-panel equipo-panel-wide">
           <div className="equipo-directory-head">
-            <h2 className="equipo-panel-title"><Users size={20} /> Directorio ({membersTotal})</h2>
+            <h2 className="equipo-panel-title"><Users size={20} /> Directorio{membersError ? "" : ` (${membersTotal})`}</h2>
             <div className="search-field equipo-search">
               <Search size={18} />
               <input type="search" className="form-control" placeholder="Buscar por nombre o correo"
@@ -172,6 +179,8 @@ export default function Equipo() {
           </p>
           {loadingMembers ? (
             <div className="loading-state"><Loader size={32} className="spinner" /></div>
+          ) : membersError ? (
+            <Feedback message={{ type: "error", text: membersError }} />
           ) : members.length === 0 ? (
             <p className="text-muted text-center py-4">No se encontraron personas.</p>
           ) : (

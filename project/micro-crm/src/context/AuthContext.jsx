@@ -50,6 +50,18 @@ export const AuthProvider = ({ children }) => {
     initAuth();
   }, []);
 
+  // La sesión vive en localStorage, compartido por todas las pestañas: si en otra se cierra la
+  // sesión o se entra con otra cuenta, esta seguía mostrando a la persona anterior mientras sus
+  // peticiones ya salían con el token nuevo (lo guardado quedaba a nombre de la otra cuenta)
+  useEffect(() => {
+    const syncFromOtherTab = (e) => {
+      if (e.key !== null && e.key !== 'token' && e.key !== 'user') return;
+      setUser(authService.getToken() ? authService.getStoredUser() : null);
+    };
+    window.addEventListener('storage', syncFromOtherTab);
+    return () => window.removeEventListener('storage', syncFromOtherTab);
+  }, []);
+
   // Función de login
   const login = async (credentials) => {
     try {

@@ -88,7 +88,14 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
     }
   };
 
+  // Solo la carga más reciente pinta: al borrar dos tareas (o cambiar dos roles) seguidas, la
+  // recarga de la primera acción podía llegar después que la de la segunda y devolver al tablero
+  // la tarea ya borrada (o el rol anterior)
+  const lastFetch = useRef(0);
+
   const fetchProjectData = useCallback(async () => {
+    const fetchId = ++lastFetch.current;
+    const isStale = () => fetchId !== lastFetch.current;
     try {
       setLoading(true);
       setError("");
@@ -101,6 +108,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
         fetchAllPages("/api/users/", { order_by: "name", order_dir: "asc" }),
         api.get(`/api/project-roles/project/${proyecto.id}`)
       ]);
+      if (isStale()) return;
       
       const membersData = membersRes.data || [];
       const allUsersData = usersRes;
@@ -136,10 +144,11 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
       setProjectUsers(projectUsersFiltered);
       
     } catch (err) {
+      if (isStale()) return;
       console.error("Error al cargar datos del proyecto:", err);
       setError("Error al cargar los datos");
     } finally {
-      setLoading(false);
+      if (!isStale()) setLoading(false);
     }
   }, [proyecto]);
 
