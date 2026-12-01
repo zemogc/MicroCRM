@@ -1,3 +1,5 @@
+import { toLocalDateInput } from "./format";
+
 // Separador ";" porque Excel en español (coma decimal) lo usa para abrir el CSV en columnas
 const SEPARATOR = ";";
 
@@ -24,7 +26,8 @@ export const downloadCsv = (filename, columns, rows) => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${filename}-${new Date().toISOString().slice(0, 10)}.csv`;
+  // Fecha local: toISOString() da el día UTC y en Bogotá, desde las 19:00, ya es el día siguiente
+  link.download = `${filename}-${toLocalDateInput(new Date().toISOString())}.csv`;
   document.body.appendChild(link);
   link.click();
   link.remove();

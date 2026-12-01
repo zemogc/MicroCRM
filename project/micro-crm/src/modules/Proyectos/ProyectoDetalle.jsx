@@ -49,7 +49,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
     project_id: proyecto.id
   });
   
-  const [taskForm, setTaskForm] = useState({
+  const emptyTaskForm = () => ({
     project_id: proyecto.id,
     title: "",
     description: "",
@@ -57,6 +57,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
     assigned_to: null,
     due_date: null
   });
+  const [taskForm, setTaskForm] = useState(emptyTaskForm);
 
   const isOwner = proyecto.id_user === user?.id;
 
@@ -220,19 +221,20 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
         await api.post("/api/tasks/", { ...taskForm, due_date: dateInputToIso(taskForm.due_date) });
         await fetchProjectData();
         setShowAddTaskModal(false);
-        setTaskForm({
-          project_id: proyecto.id,
-          title: "",
-          description: "",
-          status: "pending",
-          assigned_to: null,
-          due_date: null
-        });
+        setTaskForm(emptyTaskForm());
       } catch (err) {
         console.error("Error al crear tarea:", err);
         alert(apiErrorMessage(err, "Error al crear tarea"));
       }
     });
+  };
+
+  // El formulario se comparte con "Editar": sin limpiarlo, "Nueva Tarea" abría con los datos
+  // de la última tarea editada (o cuya edición se canceló) y se creaba un duplicado
+  const openAddTask = () => {
+    setSelectedTask(null);
+    setTaskForm(emptyTaskForm());
+    setShowAddTaskModal(true);
   };
 
   const handleEditTask = (task) => {
@@ -281,8 +283,15 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
     }
   };
 
+  // Un cambio de estado por tarea a la vez: con dos en vuelo (Iniciar y enseguida Completar),
+  // la respuesta o la reversión del primero, si llegaba después, devolvía la tarjeta a un estado
+  // viejo distinto del que quedó guardado
+  const changingStatus = useRef(new Set());
+
   // Actualización optimista: la tarjeta cambia de columna al instante y se revierte si la API lo rechaza
   const handleChangeTaskStatus = async (taskId, newStatus) => {
+    if (changingStatus.current.has(taskId)) return;
+    changingStatus.current.add(taskId);
     // Solo se revierte esta tarea: otras pudieron cambiar mientras tanto
     const previous = tasks.find((t) => t.id === taskId);
     setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)));
@@ -292,6 +301,8 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
     } catch (err) {
       setTasks((prev) => prev.map((t) => (t.id === taskId ? previous : t)));
       alert(err.response?.data?.detail || "Error al cambiar estado");
+    } finally {
+      changingStatus.current.delete(taskId);
     }
   };
 
@@ -462,7 +473,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
                   <p className="kanban-hint">Arrastra las tarjetas entre columnas para cambiar su estado</p>
                 </div>
                 {isOwner && (
-                  <button className="btn-add" onClick={() => setShowAddTaskModal(true)}>
+                  <button className="btn-add" onClick={openAddTask}>
                     <Plus size={18} strokeWidth={2} />
                     Nueva Tarea
                   </button>
