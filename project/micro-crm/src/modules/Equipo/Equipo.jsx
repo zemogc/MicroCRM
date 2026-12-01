@@ -78,10 +78,12 @@ export default function Equipo() {
     try {
       setSavingPassword(true);
       setPasswordMsg(null);
-      await api.post("/api/auth/change-password", {
+      const res = await api.post("/api/auth/change-password", {
         current_password: passwords.current_password,
         new_password: passwords.new_password
       });
+      // El cambio invalida los tokens anteriores: se guarda el nuevo que devuelve la API.
+      if (res?.data?.access_token) localStorage.setItem("token", res.data.access_token);
       setPasswords(EMPTY_PASSWORDS);
       setPasswordMsg({ type: "success", text: "Contraseña actualizada" });
     } catch (err) {

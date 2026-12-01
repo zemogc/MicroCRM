@@ -4,7 +4,7 @@ Task Automation Module
 Handles automatic task status updates based on business rules.
 """
 
-from sqlmodel import Session, select, func
+from sqlmodel import Session, select, func, update
 from ..models.task import Task
 from .clock import utcnow
 
@@ -37,15 +37,12 @@ def update_overdue_tasks(session: Session, project_ids=None) -> int:
     Returns:
         Number of tasks updated
     """
-    overdue_tasks = session.exec(_scoped(select(Task).where(*_overdue_filter()), project_ids)).all()
-
-    for task in overdue_tasks:
-        task.status = "overdue"
-
-    if overdue_tasks:
-        session.commit()
-
-    return len(overdue_tasks)
+    # Un solo UPDATE condicional: leer las tareas y escribirlas después pisaba con "overdue" un
+    # cambio confirmado entre medias por otra petición (p. ej. el dueño completando la tarea).
+    statement = update(Task).where(*_overdue_filter()).values(status="overdue")
+    result = session.exec(_scoped(statement, project_ids))
+    session.commit()
+    return result.rowcount
 
 
 def get_overdue_tasks_count(session: Session, project_ids=None) -> int:
