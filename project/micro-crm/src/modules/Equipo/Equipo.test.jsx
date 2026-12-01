@@ -45,4 +45,18 @@ describe("Equipo", () => {
     expect(screen.getByText("Beto")).toBeTruthy();
     expect(screen.queryByText("Benito")).toBeNull();
   });
+  it("al cambiar la contraseña guarda el token nuevo que devuelve la API", async () => {
+    api.get.mockResolvedValue({ data: { items: [], total: 0 } });
+    api.post.mockResolvedValue({ data: { access_token: "token-nuevo", token_type: "bearer" } });
+    localStorage.setItem("token", "token-viejo");
+
+    render(<Equipo />);
+    fireEvent.change(screen.getByLabelText("Contraseña actual"), { target: { value: "Vieja1234" } });
+    fireEvent.change(screen.getByLabelText("Nueva contraseña"), { target: { value: "Nueva1234" } });
+    fireEvent.change(screen.getByLabelText("Confirmar nueva contraseña"), { target: { value: "Nueva1234" } });
+    fireEvent.click(screen.getByRole("button", { name: /Actualizar contraseña/ }));
+
+    await waitFor(() => expect(screen.getByText("Contraseña actualizada")).toBeTruthy());
+    expect(localStorage.getItem("token")).toBe("token-nuevo");
+  });
 });

@@ -10,6 +10,7 @@ from .core.exceptions import (
     http_exception_handler,
     validation_exception_handler,
     sqlalchemy_exception_handler,
+    overflow_exception_handler,
     general_exception_handler
 )
 from .core.scheduler import start_scheduler, stop_scheduler
@@ -58,6 +59,7 @@ app.add_middleware(
 app.add_exception_handler(StarletteHTTPException, http_exception_handler)
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(SQLAlchemyError, sqlalchemy_exception_handler)
+app.add_exception_handler(OverflowError, overflow_exception_handler)
 app.add_exception_handler(Exception, general_exception_handler)
 
 @app.get("/health", tags=["system"])

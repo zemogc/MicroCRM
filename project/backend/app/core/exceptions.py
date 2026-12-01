@@ -61,6 +61,19 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
         }
     )
 
+async def overflow_exception_handler(request: Request, exc: OverflowError):
+    """A number the database cannot store (e.g. an id over 2**63 - 1 on SQLite) is bad input (422)"""
+    logger.warning(f"Out of range value on {request.url}: {exc}")
+
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={
+            "error": "ValidationError",
+            "detail": "Un valor numérico está fuera del rango permitido",
+            "path": request.url.path
+        }
+    )
+
 async def general_exception_handler(request: Request, exc: Exception):
     """Handle all other exceptions"""
     logger.error(f"Unexpected error on {request.url}: {str(exc)}", exc_info=True)

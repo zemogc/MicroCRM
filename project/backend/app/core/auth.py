@@ -1,8 +1,9 @@
+import hmac
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlmodel import Session, select
 from typing import Annotated, Optional
-from .security import decode_token
+from .security import decode_token, password_fingerprint
 from .database import get_session
 from .rate_limit import rate_limit_api
 from .settings import get_settings
@@ -59,7 +60,15 @@ async def get_current_user(
             detail="User not found",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
+    # Issued before a password change, or for a deleted account whose id was reused
+    if not hmac.compare_digest(str(payload.get("pwv", "")), password_fingerprint(user.password)):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token is no longer valid",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     if not user.active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

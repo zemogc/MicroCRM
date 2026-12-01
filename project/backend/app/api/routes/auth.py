@@ -2,13 +2,20 @@ from fastapi import APIRouter, HTTPException, Depends, Request
 from sqlmodel import Session, select
 from ...models.user import User, UserRegister, UserLogin, UserLoginResponse, UserResponse, PasswordChange
 from ...core.database import get_session
-from ...core.security import hash_password, verify_password, create_access_token
+from ...core.security import hash_password, verify_password, create_access_token, password_fingerprint
 from ...core.settings import get_settings
 from ...core.auth import CurrentUser, SessionDep
 from ...core.clock import utcnow
 from ...core.rate_limit import rate_limit_auth
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+
+def issue_token(user: User) -> str:
+    """Access token tied to the current password: changing it invalidates older tokens"""
+    return create_access_token(
+        data={"sub": str(user.id), "email": user.email, "pwv": password_fingerprint(user.password)},
+        expires_minutes=get_settings().access_token_expire_minutes
+    )
 
 @router.post("/register", response_model=UserLoginResponse, status_code=201)
 async def register_user(
@@ -39,10 +46,7 @@ async def register_user(
     session.refresh(user)
     
     # Create access token immediately
-    access_token = create_access_token(
-        data={"sub": str(user.id), "email": user.email},
-        expires_minutes=settings.access_token_expire_minutes
-    )
+    access_token = issue_token(user)
     
     return UserLoginResponse(
         access_token=access_token,
@@ -76,10 +80,7 @@ async def login_user(
         raise HTTPException(status_code=401, detail="User account is disabled")
     
     # Create access token
-    access_token = create_access_token(
-        data={"sub": str(user.id), "email": user.email},
-        expires_minutes=settings.access_token_expire_minutes
-    )
+    access_token = issue_token(user)
     
     return UserLoginResponse(
         access_token=access_token,
@@ -91,14 +92,17 @@ def get_current_user_info(current_user: CurrentUser) -> UserResponse:
     """Get current authenticated user information"""
     return UserResponse.model_validate(current_user)
 
-@router.post("/change-password", status_code=204)
+@router.post("/change-password")
 async def change_password(
     request: Request,
     payload: PasswordChange,
     session: SessionDep,
     current_user: CurrentUser
-):
-    """Change the password of the current user (requires the current one)"""
+) -> dict:
+    """Change the password of the current user (requires the current one).
+
+    Every token issued before stops working; the response carries a new one for this session.
+    """
     # Same limit as login: this endpoint also verifies a password
     await rate_limit_auth(request, get_settings().rate_limit_auth_per_min)
 
@@ -111,4 +115,4 @@ async def change_password(
     current_user.updated_at = utcnow()
     session.add(current_user)
     session.commit()
-    return None
+    return {"access_token": issue_token(current_user), "token_type": "bearer"}
