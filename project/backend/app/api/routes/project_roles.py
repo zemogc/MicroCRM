@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 from typing import List
 from ...models.project_role import ProjectRole, ProjectRoleCreate, ProjectRoleUpdate, ProjectRoleResponse
@@ -85,5 +86,11 @@ def delete_project_role(role_id: int, session: SessionDep, current_user: Current
         raise HTTPException(status_code=400, detail="The role is assigned to project members")
 
     session.delete(role)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # Otra petición asignó el rol entre la comprobación y el DELETE: la clave foránea
+        # (ON DELETE RESTRICT) lo rechaza, y eso es el mismo "rol en uso", no un 500
+        session.rollback()
+        raise HTTPException(status_code=400, detail="The role is assigned to project members")
     return None

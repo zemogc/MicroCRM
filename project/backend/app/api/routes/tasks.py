@@ -184,7 +184,9 @@ def update_task(task_id: int, payload: TaskUpdate, session: SessionDep, current_
         if update_data.get("status") not in COLLABORATOR_STATUSES | {None, task.status}:
             raise HTTPException(status_code=403, detail="Only the project owner can complete or cancel a task")
 
-    if "assigned_to" in update_data:
+    # Solo se valida un asignado nuevo: el formulario del dueño reenvía el actual, y si ese
+    # usuario se desactivó la tarea ya no se podía editar (400 "assigned_to user is inactive")
+    if "assigned_to" in update_data and update_data["assigned_to"] != task.assigned_to:
         validate_assignee(session, project, update_data["assigned_to"])
 
     for key, value in update_data.items():

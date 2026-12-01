@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException, Depends, Request
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 from ...models.user import User, UserRegister, UserLogin, UserLoginResponse, UserResponse, PasswordChange
 from ...core.database import get_session
@@ -35,7 +36,13 @@ async def register_user(
     # Create new user
     user = User(**user_data)
     session.add(user)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # Doble envío: otra petición tomó el correo entre la comprobación y el INSERT (el hash
+        # tarda); el índice único lo rechaza y la respuesta es la misma que sin carrera
+        session.rollback()
+        raise HTTPException(status_code=400, detail="Email already exists")
     session.refresh(user)
     
     # Create access token immediately
