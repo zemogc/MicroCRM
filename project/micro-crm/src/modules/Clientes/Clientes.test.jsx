@@ -74,4 +74,39 @@ describe("Clientes", () => {
     expect(value("Creado")).toBe("2026-11-29");
     expect(value("Actualizado")).toBe("2026-11-29");
   });
+
+  it("si al editar el único cliente de la última página deja de cumplir el filtro, vuelve a la página anterior", async () => {
+    // 9 prospectos: 8 en la página 1 y "Zoe" sola en la página 2
+    let leads = Array.from({ length: 8 }, (_, i) => client(i + 1, `Cliente ${i + 1}`)).concat(client(9, "Zoe"));
+    api.get.mockImplementation((url, config = {}) => {
+      if (url === "/api/dashboard/summary") {
+        return Promise.resolve({ data: { clients: { by_status: { lead: leads.length, active: 9 - leads.length, inactive: 0 } } } });
+      }
+      const { skip, limit } = config.params;
+      return Promise.resolve({
+        data: { items: leads.slice(skip, skip + limit), total: leads.length, has_more: skip + limit < leads.length }
+      });
+    });
+    api.put.mockImplementation(() => {
+      // Zoe pasa a "Activo" y ya no es prospecto
+      leads = leads.filter((c) => c.id !== 9);
+      return Promise.resolve({ data: {} });
+    });
+
+    render(<Clientes />);
+    await screen.findByText("Cliente 1");
+    // Deja pasar la espera inicial de la búsqueda (300 ms), que vuelve a la página 1
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    fireEvent.click(screen.getByRole("button", { name: "Página siguiente" }));
+    await screen.findByText("Zoe");
+
+    fireEvent.click(screen.getByTitle("Editar"));
+    fireEvent.change(screen.getByLabelText("Estado"), { target: { value: "active" } });
+    fireEvent.click(screen.getByRole("button", { name: /Guardar Cambios/ }));
+
+    // Antes quedaba "Sin resultados" sin botones de página, aunque había 8 prospectos
+    await screen.findByText("Cliente 1");
+    expect(screen.queryByText("Sin resultados")).toBeNull();
+    expect(screen.getByText("1 / 1")).toBeTruthy();
+  });
 });

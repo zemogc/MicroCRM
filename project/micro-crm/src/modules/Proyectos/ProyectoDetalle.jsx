@@ -349,6 +349,10 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
     if (canDropTo(task, status)) handleChangeTaskStatus(task.id, status);
   };
 
+  // "Atrasado" lo asigna el sistema según la fecha: solo se ofrece si la tarea editada ya lo está.
+  // Elegirlo a mano daba 403 al colaborador y al propietario se le volvía "Por hacer" al guardar.
+  const isOverdueNow = showEditTaskModal && selectedTask?.status === "overdue";
+
   // ============ HELPERS ============
   
   const getTasksByStatus = (status) => {
@@ -877,7 +881,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
                             <>
                               <option value="pending">Por hacer</option>
                               <option value="in_progress">En desarrollo</option>
-                              <option value="overdue">Atrasado</option>
+                              {isOverdueNow && <option value="overdue">Atrasado</option>}
                               <option value="in_review">En revisión</option>
                               <option value="completed">Hecho</option>
                             </>
@@ -892,7 +896,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
                               {(taskForm.status === "in_progress" || taskForm.status === "overdue") && (
                                 <>
                                   <option value="in_progress">En desarrollo</option>
-                                  <option value="overdue">Atrasado</option>
+                                  {isOverdueNow && <option value="overdue">Atrasado</option>}
                                   <option value="in_review">En revisión</option>
                                 </>
                               )}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import api from "../../services/api";
 import { deferred } from "../../test/deferred";
 import Equipo from "./Equipo";
@@ -58,5 +58,40 @@ describe("Equipo", () => {
 
     await waitFor(() => expect(screen.getByText("Contraseña actualizada")).toBeTruthy());
     expect(localStorage.getItem("token")).toBe("token-nuevo");
+  });
+
+  it("al guardar el perfil, tu fila del directorio muestra el nombre y el correo nuevos", async () => {
+    api.get.mockResolvedValue({ data: { items: [person(1, "Ana"), person(2, "Beto")], total: 2 } });
+    api.put.mockResolvedValue({
+      data: { id: 1, name: "Ana María", email: "anamaria@x.com", active: true, created_at: "2026-01-01T15:00:00" }
+    });
+
+    render(<Equipo />);
+    const directory = await screen.findByRole("list");
+    expect(within(directory).getByText("ana@x.com")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Ana María" } });
+    fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "anamaria@x.com" } });
+    fireEvent.click(screen.getByRole("button", { name: /Guardar perfil/ }));
+    await screen.findByText("Perfil actualizado");
+
+    expect(within(directory).getByText("anamaria@x.com")).toBeTruthy();
+    expect(within(directory).queryByText("ana@x.com")).toBeNull();
+    expect(within(directory).getByText("Ana María")).toBeTruthy();
+  });
+
+  it("el formulario del perfil queda con el valor que guardó la API (correo normalizado)", async () => {
+    api.get.mockResolvedValue({ data: { items: [], total: 0 } });
+    // La API normaliza el dominio del correo a minúsculas
+    api.put.mockResolvedValue({
+      data: { id: 1, name: "Ana", email: "Ana@example.com", active: true, created_at: "2026-01-01T15:00:00" }
+    });
+
+    render(<Equipo />);
+    fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "Ana@EXAMPLE.com" } });
+    fireEvent.click(screen.getByRole("button", { name: /Guardar perfil/ }));
+    await screen.findByText("Perfil actualizado");
+
+    expect(screen.getByLabelText("Correo").value).toBe("Ana@example.com");
   });
 });

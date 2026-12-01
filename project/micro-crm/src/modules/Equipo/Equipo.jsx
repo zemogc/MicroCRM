@@ -61,6 +61,10 @@ export default function Equipo() {
       setProfileMsg(null);
       const res = await api.put(`/api/users/${user.id}`, profile);
       updateUser(res.data);
+      // Lo que guardó la API (recorta el nombre y normaliza el dominio del correo), también en
+      // el formulario y en tu fila del directorio: esta seguía con el nombre y el correo viejos
+      setProfile({ name: res.data.name, email: res.data.email });
+      setMembers((prev) => prev.map((m) => (m.id === res.data.id ? { ...m, ...res.data } : m)));
       setProfileMsg({ type: "success", text: "Perfil actualizado" });
     } catch (err) {
       setProfileMsg({ type: "error", text: apiErrorMessage(err, "No se pudo actualizar el perfil") });

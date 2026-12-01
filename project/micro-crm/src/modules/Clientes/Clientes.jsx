@@ -105,6 +105,14 @@ export default function Clientes() {
         api.get("/api/dashboard/summary")
       ]);
       if (requestId !== lastRequest.current) return;
+      // La página quedó vacía pero hay resultados antes (se editó el único cliente de la última
+      // página y ya no cumple el filtro, o se borró en otra pestaña): ir a la última con datos.
+      // Si no, se mostraba "Sin resultados" sin los botones de página para volver.
+      const lastPage = Math.max(0, Math.ceil(listRes.data.total / PAGE_SIZE) - 1);
+      if (listRes.data.items.length === 0 && page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
       setClientes(listRes.data.items);
       setTotal(listRes.data.total);
       setCounts(summaryRes.data.clients.by_status);

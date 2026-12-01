@@ -202,3 +202,49 @@ describe("ProyectoDetalle: tareas cerradas por el propietario", () => {
     expect(screen.getByText("Aprobada").closest(".task-card").getAttribute("draggable")).toBe("true");
   });
 });
+
+// "Atrasado" lo asigna el sistema según la fecha de vencimiento: al colaborador la API le
+// responde 403 si lo elige, y al propietario se lo devuelve a "Por hacer" si la fecha no ha pasado
+describe("ProyectoDetalle: el estado Atrasado no se elige a mano", () => {
+  const statusOptions = () => Array.from(screen.getByLabelText(/^Estado/).options).map((o) => o.value);
+
+  it("el colaborador no ve Atrasado al gestionar su tarea en desarrollo", async () => {
+    tasks = [{ id: 6, project_id: 10, title: "En curso", status: "in_progress", assigned_to: 1, due_date: null }];
+    render(<ProyectoDetalle proyecto={{ ...PROYECTO, id_user: 2 }} onClose={() => {}} />);
+    await screen.findByText("Tareas del Proyecto");
+
+    fireEvent.click(screen.getByTitle("Gestionar mi tarea"));
+    expect(statusOptions()).toEqual(["in_progress", "in_review"]);
+  });
+
+  it("el colaborador sigue viendo Atrasado cuando la tarea ya está atrasada", async () => {
+    tasks = [{ id: 6, project_id: 10, title: "Tarde", status: "overdue", assigned_to: 1, due_date: null }];
+    render(<ProyectoDetalle proyecto={{ ...PROYECTO, id_user: 2 }} onClose={() => {}} />);
+    await screen.findByText("Tareas del Proyecto");
+
+    fireEvent.click(screen.getByTitle("Gestionar mi tarea"));
+    expect(statusOptions()).toEqual(["in_progress", "overdue", "in_review"]);
+    expect(screen.getByLabelText(/^Estado/).value).toBe("overdue");
+  });
+
+  it("el propietario no ve Atrasado al crear una tarea ni al editar una que no lo está", async () => {
+    tasks = [{ id: 5, project_id: 10, title: "Maquetar", status: "pending", assigned_to: null, due_date: null }];
+    await renderDetalle();
+
+    fireEvent.click(screen.getByRole("button", { name: /Nueva Tarea/ }));
+    expect(statusOptions()).not.toContain("overdue");
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    fireEvent.click(screen.getByTitle("Editar"));
+    expect(statusOptions()).toEqual(["pending", "in_progress", "in_review", "completed"]);
+  });
+
+  it("el propietario ve Atrasado al editar una tarea atrasada", async () => {
+    tasks = [{ id: 5, project_id: 10, title: "Tarde", status: "overdue", assigned_to: null, due_date: null }];
+    await renderDetalle();
+
+    fireEvent.click(screen.getByTitle("Editar"));
+    expect(statusOptions()).toContain("overdue");
+    expect(screen.getByLabelText(/^Estado/).value).toBe("overdue");
+  });
+});
