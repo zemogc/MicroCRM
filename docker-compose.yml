@@ -23,6 +23,9 @@ services:
     build: ./project/backend
     restart: on-failure
     environment:
+      # Quick start local: con ENVIRONMENT=development se permite la clave de ejemplo. En un servidor real
+      # define ENVIRONMENT=production, SECRET_KEY y una contrasena de base de datos propias.
+      ENVIRONMENT: ${ENVIRONMENT:-development}
       SECRET_KEY: ${SECRET_KEY:-cambia-esta-clave-en-produccion}
       MYSQL_HOST: db
       MYSQL_USER: microcrm
