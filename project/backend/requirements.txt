@@ -9,3 +9,6 @@ sqlmodel==0.0.50
 sqlalchemy==2.1.9
 pymysql==1.2.4
 cryptography==50.0.2
+# opentelemetry-api 1.46.0 (4-dic-2026) rompe el middleware de telemetria de FastAPI 0.165.x (TypeError en get_logger en cada
+# peticion). Fijada la ultima version buena hasta que FastAPI publique una compatible.
+opentelemetry-api==1.45.3

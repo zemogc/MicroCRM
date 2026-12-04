@@ -322,7 +322,8 @@ curl -s "localhost:8000/api/clients/?status=lead" -H "Authorization: Bearer $TOK
 
 | Variable | Por defecto | Descripción |
 |---|---|---|
-| `SECRET_KEY` | `devsecret` | Clave para firmar los JWT. **Cámbiala en producción.** |
+| `ENVIRONMENT` | `production` | `development` permite los valores de ejemplo. Con cualquier otro valor (o sin definirla) la API **se niega a arrancar** si `SECRET_KEY` falta, es de ejemplo o mide menos de 32 caracteres, o si `MYSQL_PASSWORD` es de ejemplo |
+| `SECRET_KEY` | — (en desarrollo: `devsecret`) | Clave para firmar los JWT: 32+ caracteres aleatorios. **Obligatoria en producción.** |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | Duración de la sesión |
 | `DATABASE_URL` | — | URL de SQLAlchemy. Si se define, se ignoran las variables `MYSQL_*` (p. ej. `sqlite:///./microcrm.db`) |
 | `MYSQL_HOST` / `MYSQL_PORT` | `localhost` / `3306` | Servidor MySQL |
