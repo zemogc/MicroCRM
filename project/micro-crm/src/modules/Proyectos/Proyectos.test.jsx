@@ -92,6 +92,7 @@ describe("ProyectoVer", () => {
           data: [{ id: 5, project_id: 1, title: "Diseño", status: "pending", due_date: "2026-11-30T02:00:00" }]
         });
       }
+      if (url === "/api/project-members/project/1") return Promise.resolve({ data: [] });
       if (url === "/api/users/") return Promise.resolve({ data: { items: [], total: 0, has_more: false } });
       return Promise.reject(new Error(`GET inesperado: ${url}`));
     });
@@ -99,5 +100,29 @@ describe("ProyectoVer", () => {
     render(<ProyectoVer proyecto={project(1, 1, "Web")} onClose={() => {}} />);
     await screen.findByText("Diseño");
     expect(screen.getByText("29 nov 2026")).toBeTruthy();
+  });
+
+  it("la pestaña Miembros muestra a los colaboradores del proyecto, no solo al creador", async () => {
+    api.get.mockImplementation((url) => {
+      if (url === "/api/tasks/project/1") return Promise.resolve({ data: [] });
+      if (url === "/api/project-members/project/1") {
+        return Promise.resolve({
+          data: [{
+            id: 7, project_id: 1, user_id: 3, project_role_id: 2, created_at: "2026-02-01T15:00:00",
+            user_name: "Luis Pérez", user_email: "luis@x.com", role_name: "Desarrollador"
+          }]
+        });
+      }
+      // El código anterior buscaba al creador en la primera página de usuarios
+      if (url === "/api/users/") return Promise.resolve({ data: { items: [], total: 0, has_more: false } });
+      return Promise.reject(new Error(`GET inesperado: ${url}`));
+    });
+
+    render(<ProyectoVer proyecto={{ ...project(1, 1, "Web"), creator_name: "Ana Gómez" }} onClose={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Miembros \(2\)/ }));
+
+    expect(screen.getByText("Ana Gómez")).toBeTruthy();
+    expect(screen.getByText("Luis Pérez")).toBeTruthy();
+    expect(screen.getByText("Desarrollador")).toBeTruthy();
   });
 });
