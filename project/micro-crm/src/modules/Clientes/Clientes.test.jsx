@@ -74,4 +74,35 @@ describe("Clientes", () => {
     expect(value("Creado")).toBe("2026-11-29");
     expect(value("Actualizado")).toBe("2026-11-29");
   });
+  it("si la página actual queda vacía, vuelve a la última página con clientes", async () => {
+    // 9 prospectos: 8 en la página 1 y "Novena" sola en la 2. Al pasarla a "activo" ya no cumple el filtro.
+    const firstPage = Array.from({ length: 8 }, (_, i) => client(i + 1, `Cliente ${i + 1}`));
+    let edited = false;
+    api.put.mockImplementation(() => {
+      edited = true;
+      return Promise.resolve({ data: {} });
+    });
+    api.get.mockImplementation((url, config = {}) => {
+      if (url === "/api/dashboard/summary") return SUMMARY;
+      const total = edited ? 8 : 9;
+      if (config.params.skip === 0) return Promise.resolve({ data: { items: firstPage, total, has_more: !edited } });
+      const items = edited ? [] : [client(9, "Novena")];
+      return Promise.resolve({ data: { items, total, has_more: false } });
+    });
+
+    render(<Clientes />);
+    await screen.findByText("Cliente 1");
+    // Deja pasar la espera de la búsqueda (300 ms), que al montar vuelve a la primera página
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    fireEvent.click(screen.getByLabelText("Página siguiente"));
+    await screen.findByText("Novena");
+
+    fireEvent.click(screen.getByTitle("Editar"));
+    fireEvent.change(screen.getByLabelText("Estado"), { target: { value: "active" } });
+    fireEvent.click(screen.getByRole("button", { name: /Guardar Cambios/ }));
+
+    expect(await screen.findByText("Cliente 1")).toBeTruthy();
+    expect(screen.getByText("1 / 1")).toBeTruthy();
+    expect(screen.queryByText("Sin resultados")).toBeNull();
+  });
 });

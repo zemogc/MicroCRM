@@ -105,6 +105,12 @@ export default function Clientes() {
         api.get("/api/dashboard/summary")
       ]);
       if (requestId !== lastRequest.current) return;
+      // La página quedó vacía (se editó o borró su último cliente, aquí o en otra pestaña):
+      // sin esto se mostraba "Sin resultados" y sin paginación para volver
+      if (listRes.data.items.length === 0 && page > 0 && listRes.data.total > 0) {
+        setPage(Math.ceil(listRes.data.total / PAGE_SIZE) - 1);
+        return;
+      }
       setClientes(listRes.data.items);
       setTotal(listRes.data.total);
       setCounts(summaryRes.data.clients.by_status);
