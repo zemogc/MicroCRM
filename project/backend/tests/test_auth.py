@@ -24,6 +24,34 @@ def test_register_rejects_duplicate_email(client, owner):
     assert response.json()["detail"] == "Email already exists"
 
 
+def test_register_concurrente_con_el_mismo_correo_es_400(client):
+    """Otra petición (doble clic en «Registrar») toma el correo entre la comprobación y el commit."""
+    from sqlalchemy import event, insert
+    from sqlalchemy.orm import Session as OrmSession
+    from app.core.clock import utcnow
+    from app.core.database import engine
+    from app.models.user import User
+
+    def otra_peticion_registra_el_correo(session, flush_context, instances):
+        with engine.begin() as conn:
+            now = utcnow()
+            conn.execute(insert(User).values(
+                name="Ana", email="ana@example.com", password="x", active=True,
+                created_at=now, updated_at=now,
+            ))
+
+    event.listen(OrmSession, "before_flush", otra_peticion_registra_el_correo, once=True)
+    try:
+        response = client.post("/api/auth/register", json={
+            "name": "Ana", "email": "ana@example.com", "password": PASSWORD
+        })
+    finally:
+        if event.contains(OrmSession, "before_flush", otra_peticion_registra_el_correo):
+            event.remove(OrmSession, "before_flush", otra_peticion_registra_el_correo)
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Email already exists"
+
+
 def test_register_rejects_weak_password_with_readable_message(client):
     response = client.post("/api/auth/register", json={
         "name": "Ana", "email": "ana@example.com", "password": "corta"

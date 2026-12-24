@@ -7,6 +7,7 @@ from ...core.settings import get_settings
 from ...core.auth import CurrentUser, SessionDep
 from ...core.clock import utcnow
 from ...core.rate_limit import rate_limit_auth
+from .users import commit_user
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
@@ -42,7 +43,9 @@ async def register_user(
     # Create new user
     user = User(**user_data)
     session.add(user)
-    session.commit()
+    # Un doble clic en «Registrar» envía dos peticiones: la segunda pasa la comprobación de
+    # arriba y choca con el índice único al confirmar; sin esto respondía 500 en lugar de 400.
+    commit_user(session)
     session.refresh(user)
     
     # Create access token immediately
