@@ -14,6 +14,7 @@ npm run dev             # http://localhost:5173
 | `npm run build` | Compilación de producción en `dist/` |
 | `npm run preview` | Sirve la compilación localmente |
 | `npm run lint` | Revisión con ESLint |
+| `npm test` | Pruebas con Vitest y Testing Library (jsdom) |
 
 ## Estructura
 

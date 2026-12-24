@@ -353,13 +353,16 @@ pytest
 
 Cubre autenticación y límites de peticiones, permisos por proyecto, miembros y roles, tareas (incluida la automatización de vencidas), clientes, el resumen del dashboard, paginación y borrado en cascada.
 
-En el frontend:
+En el frontend, las pruebas de **Vitest** con Testing Library (sobre jsdom, con la API simulada) cubren las pantallas de clientes, proyectos, tareas y equipo, la sesión de `AuthContext` y la exportación a CSV:
 
 ```bash
 cd project/micro-crm
 npm run lint
+npm test
 npm run build
 ```
+
+La CI ejecuta estos mismos pasos en cada push y pull request.
 
 ## Roadmap
 
