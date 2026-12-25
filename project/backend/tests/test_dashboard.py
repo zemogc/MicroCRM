@@ -50,3 +50,16 @@ def test_seed_creates_demo_data_once(client):
     assert summary["projects"] == {"owned": 3, "collaborating": 1, "total": 4}
     assert summary["clients"]["total"] == 7
     assert summary["tasks"]["by_status"]["overdue"] == 1
+
+
+def test_completion_rate_rounds_half_up(owner, collaborator, project, membership):
+    # 1 de 8 = 12,5 %: round() de Python redondea al par (12) y 3 de 8 (37,5 %) daba 38
+    for i, status in enumerate(["completed"] + ["pending"] * 7):
+        owner.post("/api/tasks/", json={
+            "project_id": project["id"], "title": f"Tarea {i}", "status": status,
+            "assigned_to": collaborator.id,
+        })
+
+    summary = collaborator.get("/api/dashboard/summary").json()
+    assert summary["tasks"]["assigned"] == 8
+    assert summary["tasks"]["completion_rate"] == 13
