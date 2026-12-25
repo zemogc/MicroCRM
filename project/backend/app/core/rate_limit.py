@@ -5,10 +5,21 @@ from fastapi.responses import JSONResponse
 # Estructuras simples en memoria: {key: [timestamps]}
 AUTH_BUCKET: dict[str, list[float]] = {}
 API_BUCKET: dict[str, list[float]] = {}
+# Última purga de cada estructura (por id): sin ella cada IP o usuario visto dejaba su entrada para siempre
+_LAST_PURGE: dict[int, float] = {}
+
+def _purge_expired(bucket: dict, now: float, window: float):
+    """Descarta, como mucho una vez por ventana, las claves sin peticiones dentro de la ventana."""
+    if now - _LAST_PURGE.get(id(bucket), float("-inf")) < window:
+        return
+    _LAST_PURGE[id(bucket)] = now
+    for key in [k for k, arr in bucket.items() if not arr or now - arr[-1] >= window]:
+        del bucket[key]
 
 def _allow(bucket: dict, key: str, per_minute: int):
     now = time.time()
     window = 60.0
+    _purge_expired(bucket, now, window)
     arr = bucket.get(key, [])
     arr = [t for t in arr if now - t < window]
     
