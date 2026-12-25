@@ -104,7 +104,7 @@ export default function Inicio() {
               <span className="dash-kpi-label">{label}</span>
               <strong className="dash-kpi-value">{value}</strong>
               {progress !== undefined && (
-                <div className="dash-progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+                <div className="dash-progress" role="progressbar" aria-label={label} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
                   <span style={{ width: `${progress}%` }} />
                 </div>
               )}

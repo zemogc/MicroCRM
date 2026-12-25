@@ -67,6 +67,8 @@ export default function Sidebar() {
           className="toggle-btn" 
           onClick={() => setIsCollapsed(!isCollapsed)}
           title={isCollapsed ? "Expandir" : "Contraer"}
+          aria-label={isCollapsed ? "Expandir menú" : "Contraer menú"}
+          aria-expanded={!isCollapsed}
         >
           {isCollapsed ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
         </button>
@@ -84,6 +86,7 @@ export default function Sidebar() {
                   end={item.exact}
                   className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
                   title={isCollapsed ? item.label : ''}
+                  aria-label={item.label}
                 >
                   <Icon size={20} className="nav-icon" />
                   {!isCollapsed && <span className="nav-label">{item.label}</span>}
@@ -119,6 +122,7 @@ export default function Sidebar() {
           onClick={handleLogout} 
           className="logout-btn"
           title={isCollapsed ? "Cerrar Sesión" : ''}
+          aria-label="Cerrar Sesión"
         >
           <LogOut size={20} />
           {!isCollapsed && <span>Cerrar Sesión</span>}
