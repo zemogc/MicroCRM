@@ -7,4 +7,11 @@
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
+  /* El color del estado tal cual no llega a 4.5:1 sobre su propio fondo tenue:
+     se oscurece en el tema claro y se aclara en el oscuro, sin cambiar de tono. */
+  color: color-mix(in srgb, var(--badge-color, currentColor) 55%, #000);
+}
+
+[data-bs-theme="dark"] .status-badge {
+  color: color-mix(in srgb, var(--badge-color, currentColor) 50%, #fff);
 }

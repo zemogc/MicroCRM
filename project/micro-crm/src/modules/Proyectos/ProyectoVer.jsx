@@ -79,7 +79,7 @@ function ProyectoVer({ proyecto, onClose }) {
     const Icon = config.icon;
     
     return (
-      <span className="status-badge" style={{ backgroundColor: `${config.color}20`, color: config.color }}>
+      <span className="status-badge" style={{ backgroundColor: `${config.color}20`, "--badge-color": config.color }}>
         <Icon size={18} strokeWidth={2.5} />
         {config.label}
       </span>
