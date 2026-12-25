@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import ProyectoVer from "./ProyectoVer";
 import ProyectoDetalle from "./ProyectoDetalle";
+import useDialogFocus from "../../hooks/useDialogFocus";
 import "./Proyectos.css";
 
 function Proyectos() {
@@ -110,6 +111,7 @@ function Proyectos() {
     setShowModal(false);
     setFormData({ name: "", description: "", client_id: "" });
   };
+  const modalRef = useDialogFocus(showModal, handleCloseModal);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -353,11 +355,12 @@ function Proyectos() {
       {showModal && (
         <>
           <div className="modal-backdrop fade show" onClick={handleCloseModal}></div>
-          <div className="modal fade show d-block" tabIndex="-1">
+          <div className="modal fade show d-block" tabIndex="-1" ref={modalRef}
+            role="dialog" aria-modal="true" aria-labelledby="proyecto-modal-title">
             <div className="modal-dialog modal-dialog-centered">
               <div className="modal-content">
                 <div className="modal-header">
-                  <h5 className="modal-title">
+                  <h5 className="modal-title" id="proyecto-modal-title">
                     <FolderKanban size={24} />
                     Nuevo Proyecto
                   </h5>

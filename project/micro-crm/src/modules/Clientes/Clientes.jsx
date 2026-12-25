@@ -5,6 +5,7 @@ import StatusBadge from "../../components/StatusBadge";
 import { CLIENT_STATUS } from "../../constants/status";
 import { apiErrorMessage, formatDate, toLocalDateInput } from "../../utils/format";
 import { downloadCsv } from "../../utils/csv";
+import useDialogFocus from "../../hooks/useDialogFocus";
 import {
   Users,
   Plus,
@@ -173,6 +174,7 @@ export default function Clientes() {
   const closeModal = () => {
     if (!submitting) setShowModal(false);
   };
+  const modalRef = useDialogFocus(showModal, closeModal);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -438,11 +440,12 @@ export default function Clientes() {
       {showModal && (
         <>
           <div className="modal-backdrop fade show" onClick={closeModal}></div>
-          <div className="modal fade show d-block" tabIndex="-1">
+          <div className="modal fade show d-block" tabIndex="-1" ref={modalRef}
+            role="dialog" aria-modal="true" aria-labelledby="cliente-modal-title">
             <div className="modal-dialog modal-dialog-centered modal-lg">
               <div className="modal-content">
                 <div className="modal-header">
-                  <h5 className="modal-title">
+                  <h5 className="modal-title" id="cliente-modal-title">
                     <Users size={24} />
                     {editingId ? "Editar Cliente" : "Nuevo Cliente"}
                   </h5>

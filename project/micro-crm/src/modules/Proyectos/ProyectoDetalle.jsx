@@ -3,6 +3,7 @@ import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
 import { fetchAllClients } from "../../services/clientsService";
 import { fetchAllPages } from "../../services/fetchAllPages";
+import useDialogFocus from "../../hooks/useDialogFocus";
 import { apiErrorMessage, dateInputToIso, formatDate, toLocalDateInput } from "../../utils/format";
 import {
   X,
@@ -77,6 +78,14 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
   // Un doble clic (o Enter repetido) en un formulario no debe crear dos tareas o dos miembros
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
+
+  const panelRef = useDialogFocus(!loading, onClose, { focusField: false });
+  const memberModalRef = useDialogFocus(showAddMemberModal, () => setShowAddMemberModal(false));
+  const taskModalRef = useDialogFocus(showAddTaskModal || showEditTaskModal, () => {
+    setShowAddTaskModal(false);
+    setShowEditTaskModal(false);
+    setSelectedTask(null);
+  });
   const runOnce = async (action) => {
     if (savingRef.current) return;
     savingRef.current = true;
@@ -368,7 +377,8 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
 
   return (
     <div className="proyecto-detalle-overlay" onClick={onClose}>
-      <div className="proyecto-detalle-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="proyecto-detalle-modal" onClick={(e) => e.stopPropagation()} ref={panelRef}
+        tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="proyecto-detalle-title">
         {/* Header */}
         <div className="detalle-header">
           {editingInfo ? (
@@ -411,7 +421,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
             </form>
           ) : (
             <div className="header-info">
-              <h2>
+              <h2 id="proyecto-detalle-title">
                 Editar: {info.name}
                 {isOwner && (
                   <button
@@ -432,7 +442,7 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
               <span className="badge-owner-detail">Modo Edición</span>
             </div>
           )}
-          <button className="btn-close-modal" onClick={onClose}>
+          <button className="btn-close-modal" onClick={onClose} aria-label="Cerrar">
             <X size={36} strokeWidth={3} />
           </button>
         </div>
@@ -717,11 +727,12 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
         {showAddMemberModal && (
           <>
             <div className="modal-backdrop fade show" onClick={() => setShowAddMemberModal(false)}></div>
-            <div className="modal fade show d-block" tabIndex="-1" style={{ zIndex: 2100 }}>
+            <div className="modal fade show d-block" tabIndex="-1" style={{ zIndex: 2100 }} ref={memberModalRef}
+              role="dialog" aria-modal="true" aria-labelledby="miembro-modal-title">
               <div className="modal-dialog modal-dialog-centered">
                 <div className="modal-content">
                   <div className="modal-header">
-                    <h5 className="modal-title">
+                    <h5 className="modal-title" id="miembro-modal-title">
                       <UserPlus size={24} strokeWidth={2.5} />
                       Agregar Miembro
                     </h5>
@@ -809,11 +820,12 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
                 setSelectedTask(null);
               }}
             ></div>
-            <div className="modal fade show d-block" tabIndex="-1" style={{ zIndex: 2100 }}>
+            <div className="modal fade show d-block" tabIndex="-1" style={{ zIndex: 2100 }} ref={taskModalRef}
+              role="dialog" aria-modal="true" aria-labelledby="tarea-modal-title">
               <div className="modal-dialog modal-dialog-centered">
                 <div className="modal-content">
                   <div className="modal-header">
-                    <h5 className="modal-title">
+                    <h5 className="modal-title" id="tarea-modal-title">
                       <ListTodo size={24} strokeWidth={2.5} />
                       {showEditTaskModal ? (isOwner ? "Editar Tarea" : "Gestionar Mi Tarea") : "Nueva Tarea"}
                     </h5>
