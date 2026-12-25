@@ -173,7 +173,11 @@
 }
 
 .equipo-state.is-active {
-  color: #16a34a;
+  color: #15803d;
+}
+
+[data-bs-theme="dark"] .equipo-state.is-active {
+  color: #4ade80;
 }
 
 @media (max-width: 992px) {

@@ -137,7 +137,7 @@
 }
 
 .dash-kpi-detail.is-alert {
-  color: #f59e0b;
+  color: #b45309;
   font-weight: 600;
 }
 
@@ -204,7 +204,7 @@
   gap: 4px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--bs-primary);
+  color: var(--bs-link-color);
   text-decoration: none;
 }
 
@@ -290,6 +290,12 @@
 }
 
 .is-late .dash-due-when {
+  color: #b45309;
+}
+
+/* En el tema oscuro el ámbar original ya contrasta; el oscuro no. */
+[data-bs-theme="dark"] .dash-kpi-detail.is-alert,
+[data-bs-theme="dark"] .is-late .dash-due-when {
   color: #f59e0b;
 }
 

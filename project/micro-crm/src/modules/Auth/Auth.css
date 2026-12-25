@@ -487,11 +487,16 @@ body, html {
 
 /* Links */
 .auth-form a {
-  color: #667eea;
+  color: #5a67d8;
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
   transition: color 0.2s ease;
+}
+
+[data-bs-theme="dark"] .auth-form a,
+[data-bs-theme="dark"] .auth-link {
+  color: #a3bffa;
 }
 
 .auth-form a:hover {
@@ -503,7 +508,7 @@ body, html {
 .auth-button {
   width: 100%;
   padding: 12px 24px;
-  background: #667eea;
+  background: #5a67d8;
   color: white;
   border: none;
   border-radius: 8px;
@@ -518,11 +523,11 @@ body, html {
 }
 
 .auth-button:hover:not(:disabled) {
-  background: #5a67d8;
+  background: #4c51bf;
 }
 
 .auth-button:active:not(:disabled) {
-  background: #4c51bf;
+  background: #434190;
   transform: translateY(0) scale(0.98);
 }
 
@@ -559,7 +564,7 @@ body, html {
 }
 
 .auth-link {
-  color: #667eea;
+  color: #5a67d8;
   text-decoration: none;
   font-weight: 500;
   transition: color 0.2s ease;

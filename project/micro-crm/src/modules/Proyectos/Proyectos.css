@@ -867,3 +867,7 @@
   color: #b45309;
   background: rgba(245, 158, 11, 0.14);
 }
+
+[data-bs-theme="dark"] .client-chip {
+  color: #fbbf24;
+}
