@@ -378,7 +378,10 @@ function ProyectoDetalle({ proyecto, onClose, onUpdate }) {
   return (
     <div className="proyecto-detalle-overlay" onClick={onClose}>
       <div className="proyecto-detalle-modal" onClick={(e) => e.stopPropagation()} ref={panelRef}
-        tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="proyecto-detalle-title">
+        tabIndex={-1} role="dialog" aria-modal="true"
+        // Al editar, el h2 del título no se dibuja: el diálogo se nombra con aria-label.
+        aria-labelledby={editingInfo ? undefined : "proyecto-detalle-title"}
+        aria-label={editingInfo ? `Editar proyecto ${info.name}` : undefined}>
         {/* Header */}
         <div className="detalle-header">
           {editingInfo ? (

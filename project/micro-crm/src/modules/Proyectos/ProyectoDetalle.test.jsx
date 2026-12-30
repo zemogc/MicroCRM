@@ -202,3 +202,15 @@ describe("ProyectoDetalle: tareas cerradas por el propietario", () => {
     expect(screen.getByText("Aprobada").closest(".task-card").getAttribute("draggable")).toBe("true");
   });
 });
+
+describe("ProyectoDetalle: nombre accesible del diálogo", () => {
+  it("al editar nombre y descripción el diálogo sigue teniendo nombre (el título h2 desaparece)", async () => {
+    await renderDetalle();
+    expect(screen.getByRole("dialog", { name: /Editar: Web/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByTitle("Editar nombre y descripción"));
+    await screen.findByLabelText("Nombre del proyecto");
+
+    expect(screen.getByRole("dialog", { name: "Editar proyecto Web" })).toBeTruthy();
+  });
+});
